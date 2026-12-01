@@ -53,12 +53,14 @@ export default function LiveIndiaMap({
   showRoute,
   trackingProgress,
   trackingActive,
+  userCoords,
 }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const markersRef = useRef([]);
   const routeMarkersRef = useRef([]);
   const liveCarMarkerRef = useRef(null);
+  const userMarkerRef = useRef(null);
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState(false);
 
@@ -116,11 +118,31 @@ export default function LiveIndiaMap({
       markersRef.current.forEach((m) => m.remove());
       routeMarkersRef.current.forEach((m) => m.remove());
       liveCarMarkerRef.current?.remove();
+      userMarkerRef.current?.remove();
       map?.remove();
       mapRef.current = null;
       setMapReady(false);
     };
   }, []);
+
+  // Show user's live GPS location marker when available
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    userMarkerRef.current?.remove();
+    userMarkerRef.current = null;
+    if (!userCoords) return;
+    const el = document.createElement('div');
+    el.className = 'city-pin';
+    el.style.background = '#2563EB';
+    el.style.color = '#FFFFFF';
+    el.style.borderColor = '#FFFFFF';
+    el.textContent = 'YOU';
+    userMarkerRef.current = new maplibregl.Marker({ element: el, anchor: 'center' })
+      .setLngLat([userCoords.lng, userCoords.lat])
+      .addTo(map);
+    map.flyTo({ center: [userCoords.lng, userCoords.lat], zoom: 9, duration: 750 });
+  }, [userCoords, mapReady]);
 
   // Render driver pins whenever drivers or selection change
   useEffect(() => {

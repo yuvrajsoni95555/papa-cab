@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   BadgeCheck,
   ChevronRight,
+  Cloud,
   HeartHandshake,
   Lock,
   Pencil,
@@ -17,6 +18,7 @@ import {
   formatINR,
   todayISO,
 } from '../data/indiaData';
+import { getSyncConfig, saveSyncConfig } from '../services/realtimeClient';
 
 export default function ProfileTab({
   language,
@@ -30,14 +32,22 @@ export default function ProfileTab({
   onDeleteDriver,
   onUpdateBookingStatus,
   onResetAllData,
+  syncMode,
+  onVerifyOwnerPin,
+  onReconnectSync,
 }) {
   const [editingProfile, setEditingProfile] = useState(false);
   const [profileDraft, setProfileDraft] = useState(profile);
   const [profileMsg, setProfileMsg] = useState('');
 
+  // Cloud Sync / Supabase Settings state
+  const [syncCfg, setSyncCfg] = useState(() => getSyncConfig());
+  const [syncSavedMsg, setSyncSavedMsg] = useState('');
+
   // Owner Dashboard states
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [pinInput, setPinInput] = useState('');
+  const [verifiedPin, setVerifiedPin] = useState('');
   const [pinError, setPinError] = useState('');
   const [ownerUnlocked, setOwnerUnlocked] = useState(false);
   const [ownerStatusMsg, setOwnerStatusMsg] = useState('');
@@ -92,15 +102,19 @@ export default function ProfileTab({
       setOwnerStatusMsg('Edit me naam, 10-digit mobile aur plate poori bharo.');
       return;
     }
-    onUpdateDriver(editingDriver.id, {
-      name: editForm.name.trim(),
-      phone: editForm.mobile.trim(),
-      car: editForm.car.trim(),
-      plate: editForm.plate.trim().toUpperCase(),
-      city: editForm.city,
-      type: editForm.type,
-      fare: Number(editForm.fare) || 650,
-    });
+    onUpdateDriver(
+      editingDriver.id,
+      {
+        name: editForm.name.trim(),
+        phone: editForm.mobile.trim(),
+        car: editForm.car.trim(),
+        plate: editForm.plate.trim().toUpperCase(),
+        city: editForm.city,
+        type: editForm.type,
+        fare: Number(editForm.fare) || 650,
+      },
+      verifiedPin || '1234'
+    );
     setOwnerStatusMsg(`${editForm.name.trim()} ka driver profile update ho gaya.`);
     setEditingDriver(null);
   }
@@ -254,7 +268,7 @@ export default function ProfileTab({
                     <button
                       type="button"
                       onClick={() => {
-                        onToggleVerifyDriver(drv.id);
+                        onToggleVerifyDriver(drv.id, verifiedPin || '1234');
                         setOwnerStatusMsg(
                           `${drv.name} ${drv.verified ? 'unverified' : 'verified'} mark ho gaya.`
                         );
@@ -294,7 +308,7 @@ export default function ProfileTab({
                       <button
                         type="button"
                         onClick={() => {
-                          onDeleteDriver(drv.id);
+                          onDeleteDriver(drv.id, verifiedPin || '1234');
                           setOwnerStatusMsg(`${drv.name} delete ho gaya.`);
                           setConfirmDeleteId(null);
                         }}
@@ -436,8 +450,10 @@ export default function ProfileTab({
           {pinError && <p className="text-[13px] font-bold mt-2 text-red-700">{pinError}</p>}
           <button
             type="button"
-            onClick={() => {
-              if (pinInput === '1234') {
+            onClick={async () => {
+              const ok = await onVerifyOwnerPin(pinInput);
+              if (ok) {
+                setVerifiedPin(pinInput);
                 setOwnerUnlocked(true);
                 setPinModalOpen(false);
                 setPinInput('');
@@ -611,6 +627,60 @@ export default function ProfileTab({
           >
             Nayi ride book karo <ChevronRight className="w-5 h-5" />
           </button>
+        </div>
+      </section>
+
+      {/* Cloud Sync & Supabase Settings */}
+      <section className="bg-[var(--card)] border-2 border-black rounded-2xl p-4 mt-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-bold flex gap-2 items-center">
+            <Cloud className="w-5 h-5" /> Cloud & Realtime Sync
+          </h2>
+          <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-black text-[var(--taxi)]">
+            {syncMode === 'supabase'
+              ? 'SUPABASE LIVE'
+              : syncMode === 'realtime-ws'
+              ? 'BACKEND WS LIVE'
+              : 'OFFLINE LOCAL'}
+          </span>
+        </div>
+        <p className="text-[12px] text-[var(--muted)] mt-1">
+          Live multi-device sync ke liye Supabase URL/Key ya apna Backend URL daalein.
+        </p>
+        <div className="space-y-2 mt-2">
+          <input
+            value={syncCfg.supabaseUrl}
+            onChange={(e) => setSyncCfg({ ...syncCfg, supabaseUrl: e.target.value })}
+            placeholder="Supabase URL (https://xxx.supabase.co)"
+            className="w-full border border-black rounded-xl px-3 py-2 bg-[var(--surface)] text-[12px]"
+          />
+          <input
+            value={syncCfg.supabaseAnonKey}
+            onChange={(e) => setSyncCfg({ ...syncCfg, supabaseAnonKey: e.target.value })}
+            placeholder="Supabase Anon Key"
+            className="w-full border border-black rounded-xl px-3 py-2 bg-[var(--surface)] text-[12px]"
+          />
+          <input
+            value={syncCfg.apiUrl}
+            onChange={(e) => setSyncCfg({ ...syncCfg, apiUrl: e.target.value })}
+            placeholder="Realtime Backend URL (optional, e.g. http://192.168.1.5:4000)"
+            className="w-full border border-black rounded-xl px-3 py-2 bg-[var(--surface)] text-[12px]"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              saveSyncConfig(syncCfg);
+              onReconnectSync();
+              setSyncSavedMsg('Sync settings saved — reconnecting…');
+              setTimeout(() => setSyncSavedMsg(''), 3000);
+            }}
+            className="w-full bg-black text-[var(--taxi)] font-black py-2 rounded-xl text-[12px]"
+          >
+            Save & Reconnect Sync
+          </button>
+          {syncSavedMsg && (
+            <p className="text-[12px] font-bold text-[var(--green)]">{syncSavedMsg}</p>
+          )}
         </div>
       </section>
 

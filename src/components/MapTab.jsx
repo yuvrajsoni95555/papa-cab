@@ -44,6 +44,9 @@ export default function MapTab({
   sosOpen,
   setSosOpen,
   onGoToRides,
+  userCoords,
+  onDetectGps,
+  gpsBusy,
 }) {
   const rowRefs = useRef([]);
 
@@ -77,16 +80,26 @@ export default function MapTab({
 
   return (
     <main className="px-4 pt-4">
-      <div className="flex items-center gap-2">
-        <span className="bg-black text-[var(--taxi)] rounded-xl p-2">
-          <MapIcon className="w-6 h-6" />
-        </span>
-        <div>
-          <h1 className="font-display font-black text-[26px] leading-none">{t.liveMapTitle}</h1>
-          <p className="text-[13px] text-[var(--muted)]">
-            {drivers.length} All-India drivers live map par — pin dabao ya kisi bhi city ka route dekho.
-          </p>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="bg-black text-[var(--taxi)] rounded-xl p-2">
+            <MapIcon className="w-6 h-6" />
+          </span>
+          <div>
+            <h1 className="font-display font-black text-[26px] leading-none">{t.liveMapTitle}</h1>
+            <p className="text-[13px] text-[var(--muted)]">
+              {drivers.length} All-India drivers live map par — pin dabao ya kisi bhi city ka route dekho.
+            </p>
+          </div>
         </div>
+        <button
+          type="button"
+          disabled={gpsBusy}
+          onClick={onDetectGps}
+          className="shrink-0 bg-[var(--taxi)] text-black border-2 border-black font-black text-[12px] px-2.5 py-2 rounded-xl flex items-center gap-1"
+        >
+          <LocateFixed className="w-4 h-4" /> {gpsBusy ? '...' : 'My GPS'}
+        </button>
       </div>
 
       {/* All-India Route Explorer */}
@@ -220,6 +233,7 @@ export default function MapTab({
             showRoute={showRoute || Boolean(activeTrackingBooking)}
             trackingProgress={trackingProgress}
             trackingActive={Boolean(activeTrackingBooking) || showRoute}
+            userCoords={userCoords}
           />
         </Suspense>
 

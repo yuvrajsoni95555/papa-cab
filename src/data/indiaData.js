@@ -788,3 +788,60 @@ export function normalizeIndianPhone(raw) {
 export function isValidIndianMobile(raw) {
   return /^[6-9]\d{9}$/.test(normalizeIndianPhone(raw));
 }
+
+export function findNearestCity(lat, lng) {
+  let bestCity = 'Delhi';
+  let bestDist = Infinity;
+  for (const [city, coord] of Object.entries(CITY_COORDS)) {
+    const d = haversineKm({ lat, lng }, coord);
+    if (d < bestDist) {
+      bestDist = d;
+      bestCity = city;
+    }
+  }
+  return { city: bestCity, distanceKm: Math.round(bestDist) };
+}
+
+export function allocateBestDriverClient({
+  drivers,
+  fromCity,
+  toCity,
+  mode = 'shared',
+  passengers = 1,
+  preferredCarType = 'Sabhi',
+}) {
+  const fromCoord = CITY_COORDS[fromCity];
+  const seatsNeeded = mode === 'private' ? null : Math.max(1, Number(passengers) || 1);
+  const candidates = (drivers || []).filter((d) =>
+    mode === 'private' ? d.seatsLeft >= d.totalSeats : d.seatsLeft >= seatsNeeded
+  );
+  if (candidates.length === 0) return null;
+
+  const scored = candidates.map((d) => {
+    const dCoord = CITY_COORDS[d.city];
+    const distKm = fromCoord && dCoord ? Math.round(haversineKm(fromCoord, dCoord)) : 9999;
+    const isExactFrom = d.city === fromCity;
+    const isExactTo = d.city === toCity;
+    const matchesCar = preferredCarType === 'Sabhi' || d.type === preferredCarType;
+
+    let score = isExactFrom ? 500 : isExactTo ? 260 : Math.max(0, 220 - distKm / 8);
+    if (matchesCar) score += 140;
+    if (d.verified) score += 60;
+    if (d.allIndia) score += 25;
+    score += (Number(d.rating) || 4.5) * 15;
+
+    const reasons = [];
+    if (isExactFrom) reasons.push(`Same city (${d.city})`);
+    else if (isExactTo) reasons.push(`Drop city hub (${d.city})`);
+    else if (distKm < 9999) reasons.push(`${distKm} km away (${d.city})`);
+    if (matchesCar && preferredCarType !== 'Sabhi') reasons.push(d.type);
+    if (d.verified) reasons.push('Verified');
+    reasons.push(`★${(Number(d.rating) || 4.8).toFixed(1)}`);
+    reasons.push(`${d.seatsLeft} seats free`);
+
+    return { driver: d, score, distanceFromPickupKm: distKm, reason: reasons.join(' • ') };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored[0];
+}

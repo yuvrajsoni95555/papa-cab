@@ -5,11 +5,13 @@ import {
   CheckCircle2,
   ChevronRight,
   Copy,
+  LocateFixed,
   Map as MapIcon,
   MapPin,
   Navigation,
   Phone,
   Search,
+  Sparkles,
   Star,
   Users,
   ArrowRightLeft,
@@ -19,6 +21,7 @@ import {
   INDIAN_CITIES,
   POPULAR_ROUTES,
   addDaysISO,
+  allocateBestDriverClient,
   computeTripSeatFare,
   estimateRoute,
   formatINR,
@@ -55,10 +58,14 @@ export default function SearchTab({
   latestBooking,
   onGoToTab,
   onTrackBooking,
+  onDetectGps,
+  gpsBusy,
+  gpsNotice,
 }) {
   const [showAllIndia, setShowAllIndia] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState('UPI / Cash');
   const [copiedTicket, setCopiedTicket] = useState(false);
+  const [autoAllocReason, setAutoAllocReason] = useState('');
 
   const routeInfo = estimateRoute(fromCity, toCity);
   const selectedCarType = CAR_TYPES.find((c) => c.id === carTypeId) || CAR_TYPES[0];
@@ -96,12 +103,33 @@ export default function SearchTab({
   }
 
   function handleSelectDriverForBooking(driver) {
+    setAutoAllocReason('');
     onSelectDriver(driver);
     const matchingCar = CAR_TYPES.find((c) => c.name === driver.type);
     if (matchingCar) onSelectCarType(matchingCar.id, false);
     if (rideMode === 'shared' && passengers > driver.seatsLeft && driver.seatsLeft > 0) {
       setPassengers(driver.seatsLeft);
     }
+    scrollToElement('booking-form');
+  }
+
+  function handleAutoAllocate() {
+    const match = allocateBestDriverClient({
+      drivers,
+      fromCity,
+      toCity,
+      mode: rideMode,
+      passengers,
+      preferredCarType: carFilter,
+    });
+    if (!match) {
+      setAutoAllocReason('Is seat count ke liye koi eligible driver khali nahi hai.');
+      return;
+    }
+    onSelectDriver(match.driver);
+    const matchingCar = CAR_TYPES.find((c) => c.name === match.driver.type);
+    if (matchingCar) onSelectCarType(matchingCar.id, false);
+    setAutoAllocReason(`Auto-Allocated: ${match.driver.name} (${match.reason})`);
     scrollToElement('booking-form');
   }
 
@@ -170,9 +198,19 @@ export default function SearchTab({
 
         <div className="mt-3 space-y-2">
           <label className="block">
-            <span className="text-[12px] font-bold flex gap-1 items-center">
-              <MapPin className="w-4 h-4" /> {t.fromLabel}
-            </span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] font-bold flex gap-1 items-center">
+                <MapPin className="w-4 h-4" /> {t.fromLabel}
+              </span>
+              <button
+                type="button"
+                disabled={gpsBusy}
+                onClick={onDetectGps}
+                className="text-[11px] font-black bg-[var(--soft)] text-black border border-black px-2 py-0.5 rounded-full flex items-center gap-1"
+              >
+                <LocateFixed className="w-3 h-3" /> {gpsBusy ? 'GPS...' : 'Use GPS'}
+              </button>
+            </div>
             <select
               value={fromCity}
               onChange={(e) => setFromCity(e.target.value)}
@@ -184,6 +222,9 @@ export default function SearchTab({
                 </option>
               ))}
             </select>
+            {gpsNotice && (
+              <p className="text-[11px] font-bold text-[var(--green)] mt-1">{gpsNotice}</p>
+            )}
           </label>
 
           <button
@@ -365,7 +406,14 @@ export default function SearchTab({
           </button>
         </div>
 
-        <div className="flex gap-2 mt-2">
+        <div className="flex flex-wrap gap-2 mt-2">
+          <button
+            type="button"
+            onClick={handleAutoAllocate}
+            className="px-3 py-1.5 rounded-full text-[12px] font-black border-2 border-black bg-[var(--taxi)] text-black flex items-center gap-1"
+          >
+            <Sparkles className="w-3.5 h-3.5" /> Auto-Assign Best Driver
+          </button>
           <button
             type="button"
             onClick={() => setShowAllIndia((prev) => !prev)}
@@ -385,6 +433,11 @@ export default function SearchTab({
             </button>
           )}
         </div>
+        {autoAllocReason && (
+          <p className="mt-2 text-[12px] font-bold bg-[var(--soft)] text-black border border-black rounded-xl px-3 py-2">
+            {autoAllocReason}
+          </p>
+        )}
 
         {displayedDrivers.length === 0 ? (
           <p className="mt-3 bg-[var(--card)] border rounded-2xl p-4 text-[13px] font-bold">

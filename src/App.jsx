@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Bell,
   Car,
   Clock3,
   Languages,
@@ -7,17 +8,31 @@ import {
   Map as MapIcon,
   Search,
   UserRound,
+  X,
 } from 'lucide-react';
 import {
   CAR_TYPES,
   INDIAN_CITIES,
   LANGUAGES,
   TRANSLATIONS,
+  findNearestCity,
   isValidIndianMobile,
   normalizeIndianPhone,
   todayISO,
 } from './data/indiaData';
 import * as db from './services/storageDb';
+import {
+  bootstrapSync,
+  syncCreateBooking,
+  syncCreateDriver,
+  syncOwnerAction,
+  syncRateBooking,
+  syncResetAll,
+  syncSaveProfile,
+  syncTriggerSos,
+  syncUpdateBookingStatus,
+  syncVerifyOwnerPin,
+} from './services/realtimeClient';
 import SearchTab from './components/SearchTab';
 import MapTab from './components/MapTab';
 import DriversTab from './components/DriversTab';
@@ -35,9 +50,19 @@ export default function App() {
   });
   const [activeTab, setActiveTab] = useState('search');
 
+  const [syncMode, setSyncMode] = useState('local');
+  const [syncEpoch, setSyncEpoch] = useState(0);
   const [drivers, setDrivers] = useState(initialData.drivers);
   const [bookings, setBookings] = useState(initialData.bookings);
   const [profile, setProfile] = useState(initialData.profile);
+  const [notifications, setNotifications] = useState([]);
+  const [liveToast, setLiveToast] = useState(null);
+  const [notifOpen, setNotifOpen] = useState(false);
+
+  // GPS state
+  const [userCoords, setUserCoords] = useState(null);
+  const [gpsBusy, setGpsBusy] = useState(false);
+  const [gpsNotice, setGpsNotice] = useState('');
 
   // Search state (Pan-India)
   const [fromCity, setFromCity] = useState(initialData.profile.favFrom || 'Delhi');
@@ -87,23 +112,80 @@ export default function App() {
   const [trackingPaused, setTrackingPaused] = useState(false);
   const [sosOpen, setSosOpen] = useState(false);
 
-  // Pending post-tab-switch scroll target
   const pendingScrollIdRef = useRef(null);
-
   const t = TRANSLATIONS[language] || TRANSLATIONS.Hinglish;
 
-  // Sync across tabs if opened in multiple windows
+  const pushLocalNotification = useCallback((note) => {
+    if (!note) return;
+    const item = {
+      id: note.id || `ntf-${Date.now()}`,
+      title: note.title || 'CALL TAXI Update',
+      body: note.body || '',
+      kind: note.kind || 'info',
+      createdAt: note.createdAt || new Date().toISOString(),
+    };
+    setNotifications((prev) => [item, ...prev.filter((n) => n.id !== item.id)].slice(0, 25));
+    setLiveToast(item);
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      try {
+        new Notification(item.title, { body: item.body });
+      } catch {
+        // ignore browser notification errors inside WebView
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!liveToast) return;
+    const timer = window.setTimeout(() => setLiveToast(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [liveToast]);
+
+  const applyServerState = useCallback((nextState) => {
+    if (!nextState) return;
+    if (Array.isArray(nextState.drivers)) setDrivers(nextState.drivers);
+    if (Array.isArray(nextState.bookings)) setBookings(nextState.bookings);
+    if (nextState.profile) setProfile((prev) => ({ ...prev, ...nextState.profile }));
+    if (Array.isArray(nextState.notifications)) setNotifications(nextState.notifications);
+  }, []);
+
+  // Connect to Supabase / WebSocket real-time backend
+  useEffect(() => {
+    let cleanup = () => {};
+    let active = true;
+    bootstrapSync({
+      onState: (s) => {
+        if (active) applyServerState(s);
+      },
+      onNotification: (n) => {
+        if (active) pushLocalNotification(n);
+      },
+      onModeChange: (m) => {
+        if (active) setSyncMode(m);
+      },
+    }).then((unsub) => {
+      if (active) cleanup = unsub || (() => {});
+      else unsub?.();
+    });
+    return () => {
+      active = false;
+      cleanup();
+    };
+  }, [syncEpoch, applyServerState, pushLocalNotification]);
+
+  // Cross-tab fallback sync in local mode
   useEffect(() => {
     const onStorage = () => {
-      setDrivers(db.listDrivers());
-      setBookings(db.listBookings());
-      setProfile(db.getProfile());
+      if (syncMode === 'local') {
+        setDrivers(db.listDrivers());
+        setBookings(db.listBookings());
+        setProfile(db.getProfile());
+      }
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, []);
+  }, [syncMode]);
 
-  // Live tracking animation when Map tab is open & not paused
   useEffect(() => {
     if (trackingPaused) return;
     const timer = window.setInterval(() => {
@@ -112,7 +194,6 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [trackingPaused]);
 
-  // Execute deferred scroll after tab mounts
   useEffect(() => {
     if (!pendingScrollIdRef.current) return;
     const id = pendingScrollIdRef.current;
@@ -123,7 +204,6 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [activeTab]);
 
-  // Keep selectedDriver fresh when drivers update
   useEffect(() => {
     if (!selectedDriver && drivers.length > 0) {
       setSelectedDriver(drivers[0]);
@@ -131,11 +211,8 @@ export default function App() {
     }
     if (selectedDriver) {
       const fresh = drivers.find((d) => d.id === selectedDriver.id);
-      if (fresh && fresh !== selectedDriver) {
-        setSelectedDriver(fresh);
-      } else if (!fresh) {
-        setSelectedDriver(drivers[0] || null);
-      }
+      if (fresh && fresh !== selectedDriver) setSelectedDriver(fresh);
+      else if (!fresh) setSelectedDriver(drivers[0] || null);
     }
   }, [drivers, selectedDriver]);
 
@@ -143,6 +220,31 @@ export default function App() {
     bookings.find((b) => b.id === trackedBookingId) ||
     bookings.find((b) => b.status === 'Confirmed' || b.status === 'On Trip') ||
     null;
+
+  function handleDetectGps() {
+    if (!navigator.geolocation) {
+      setGpsNotice('GPS is device par supported nahi hai.');
+      return;
+    }
+    setGpsBusy(true);
+    setGpsNotice('');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        setUserCoords({ lat: latitude, lng: longitude });
+        const nearest = findNearestCity(latitude, longitude);
+        setFromCity(nearest.city);
+        setRouteFrom(nearest.city);
+        setGpsNotice(`GPS detected: ${nearest.city} (~${nearest.distanceKm} km from hub)`);
+        setGpsBusy(false);
+      },
+      () => {
+        setGpsNotice('GPS permission deny hui — city dropdown se chunno.');
+        setGpsBusy(false);
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  }
 
   function handleSelectCarType(nextCarId, syncDriver) {
     setCarTypeId(nextCarId);
@@ -152,9 +254,7 @@ export default function App() {
     const match =
       drivers.find((d) => d.type === carObj.name && (d.city === fromCity || d.city === toCity)) ||
       drivers.find((d) => d.type === carObj.name);
-    if (match) {
-      setSelectedDriver(match);
-    }
+    if (match) setSelectedDriver(match);
   }
 
   function handleViewOnMap(driver) {
@@ -182,7 +282,7 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function handleCreateBooking({ driver, passengers: seatCount, totalPaid, distanceKm, paymentMethod }) {
+  async function handleCreateBooking({ driver, passengers: seatCount, totalPaid, distanceKm, paymentMethod }) {
     if (!passengerForm.name.trim() || !isValidIndianMobile(passengerForm.mobile)) {
       setBookingMsg('Naam aur sahi 10-digit Indian mobile number (6-9 se shuru) likho.');
       return;
@@ -195,10 +295,13 @@ export default function App() {
       setBookingMsg('Pehle ek driver chunno.');
       return;
     }
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
     setBookingBusy(true);
     setBookingMsg('');
     try {
-      const res = db.createBooking({
+      const res = await syncCreateBooking(syncMode, {
         driver,
         passengerName: passengerForm.name,
         passengerPhone: normalizeIndianPhone(passengerForm.mobile),
@@ -213,11 +316,19 @@ export default function App() {
         distanceKm,
         paymentMethod,
       });
-      setDrivers(res.drivers);
-      setBookings(res.bookings);
-      setLatestBooking(res.booking);
-      setTrackedBookingId(res.booking.id);
-      setBookingMsg(`Booking ${res.booking.bookingId} save ho gayi! OTP: ${res.booking.otp}`);
+      if (res.state) applyServerState(res.state);
+      if (res.booking) {
+        setLatestBooking(res.booking);
+        setTrackedBookingId(res.booking.id);
+        setBookingMsg(`Booking ${res.booking.bookingId} save ho gayi! OTP: ${res.booking.otp}`);
+        if (syncMode === 'local') {
+          pushLocalNotification({
+            title: `Booking Pakki • ${res.booking.bookingId}`,
+            body: `${res.booking.from} → ${res.booking.to} • OTP ${res.booking.otp}`,
+            kind: 'booking',
+          });
+        }
+      }
     } catch (err) {
       setBookingMsg(err instanceof Error ? err.message : 'Booking me error aaya.');
     } finally {
@@ -225,7 +336,7 @@ export default function App() {
     }
   }
 
-  function handleCreateDriver() {
+  async function handleCreateDriver() {
     if (
       !driverForm.name.trim() ||
       !isValidIndianMobile(driverForm.mobile) ||
@@ -237,24 +348,31 @@ export default function App() {
     }
     setDriverBusy(true);
     setDriverMsg('');
-    const res = db.createDriver({
-      ...driverForm,
-      mobile: normalizeIndianPhone(driverForm.mobile),
-    });
-    setDrivers(res.drivers);
-    setSavedDriverCard(res.driver);
-    setDriverMsg(`${res.driver.name} (${res.driver.city}) live ho gaya — Search aur Map me dikhega!`);
-    setDriverForm({
-      name: '',
-      mobile: '',
-      car: '',
-      plate: '',
-      city: driverForm.city,
-      type: 'Chhoti Car',
-      fare: '650',
-      allIndia: true,
-    });
-    setDriverBusy(false);
+    try {
+      const res = await syncCreateDriver(syncMode, {
+        ...driverForm,
+        mobile: normalizeIndianPhone(driverForm.mobile),
+      });
+      if (res.state) applyServerState(res.state);
+      if (res.driver) {
+        setSavedDriverCard(res.driver);
+        setDriverMsg(`${res.driver.name} (${res.driver.city}) live ho gaya — Search aur Map me dikhega!`);
+      }
+      setDriverForm({
+        name: '',
+        mobile: '',
+        car: '',
+        plate: '',
+        city: driverForm.city,
+        type: 'Chhoti Car',
+        fare: '650',
+        allIndia: true,
+      });
+    } catch (err) {
+      setDriverMsg(err instanceof Error ? err.message : 'Driver save nahi hua.');
+    } finally {
+      setDriverBusy(false);
+    }
   }
 
   function handleBookFromDrivers(driver, mode) {
@@ -269,87 +387,179 @@ export default function App() {
     setActiveTab('search');
   }
 
-  function handleUpdateBookingStatus(bookingId, status) {
-    const res = db.updateBookingStatus(bookingId, status);
-    setDrivers(res.drivers);
-    setBookings(res.bookings);
+  async function handleUpdateBookingStatus(bookingId, status) {
+    const target = bookings.find((b) => b.id === bookingId || b.bookingId === bookingId);
+    if (!target) return;
+    const res = await syncUpdateBookingStatus(syncMode, target, status, drivers);
+    if (res.state) applyServerState(res.state);
   }
 
-  function handleRateBooking(bookingId, stars) {
-    const res = db.rateBookingDriver(bookingId, stars);
-    setDrivers(res.drivers);
-    setBookings(res.bookings);
+  async function handleRateBooking(bookingId, stars) {
+    const target = bookings.find((b) => b.id === bookingId || b.bookingId === bookingId);
+    if (!target) return;
+    const res = await syncRateBooking(syncMode, target, stars, drivers);
+    if (res.state) applyServerState(res.state);
   }
 
-  function handleSaveProfile(next) {
-    const saved = db.saveProfile(next);
+  async function handleOwnerAction(action, opts) {
+    const res = await syncOwnerAction(syncMode, action, opts);
+    if (res.state) applyServerState(res.state);
+  }
+
+  async function handleSaveProfile(next) {
+    const res = await syncSaveProfile(syncMode, next);
+    const saved = res.profile || next;
     setProfile(saved);
-    setPassengerForm({
+    setPassengerForm((prev) => ({
+      ...prev,
       name: saved.name,
       mobile: saved.mobile,
       emergency: saved.emergency,
-    });
+    }));
   }
 
-  function handleResetAll() {
-    const res = db.resetAllData();
-    setDrivers(res.drivers);
-    setBookings(res.bookings);
-    setProfile(res.profile);
+  async function handleToggleSos(nextOpen) {
+    setSosOpen(nextOpen);
+    if (nextOpen) {
+      const active = activeTrackingBooking || bookings[0];
+      await syncTriggerSos(syncMode, {
+        bookingId: active?.bookingId,
+        passengerName: profile.name,
+        from: active?.from || fromCity,
+        to: active?.to || toCity,
+      });
+      if (syncMode === 'local') {
+        pushLocalNotification({
+          title: '🚨 SOS ALERT',
+          body: 'Emergency mode chalu ho gaya hai.',
+          kind: 'sos',
+        });
+      }
+    }
+  }
+
+  async function handleResetAll() {
+    const res = await syncResetAll(syncMode);
+    if (res.state) applyServerState(res.state);
     setLatestBooking(null);
     setTrackedBookingId(null);
-    setSelectedDriver(res.drivers[0] || null);
     setBookingMsg('');
     setDriverMsg('');
   }
+
+  const syncBadgeLabel =
+    syncMode === 'supabase' ? 'SUPA LIVE' : syncMode === 'realtime-ws' ? 'LIVE SYNC' : 'LOCAL';
 
   return (
     <div className="min-h-screen bg-[#0f0e08]">
       <div className="mx-auto max-w-[520px] min-h-[100dvh] bg-[var(--surface)] text-[var(--ink)] relative overflow-x-clip pb-24 shadow-2xl">
         {/* Sticky Header */}
         <header className="sticky top-0 z-30 bg-[var(--taxi)] text-black border-b-4 border-black">
-          <div className="px-4 pt-3 pb-3 flex items-start justify-between gap-3">
+          <div className="px-4 pt-3 pb-3 flex items-start justify-between gap-2">
             <div>
-              <div className="font-display font-black text-[30px] leading-[0.9] tracking-tight flex items-center gap-2">
+              <div className="font-display font-black text-[28px] leading-[0.9] tracking-tight flex items-center gap-2">
                 <Car className="w-8 h-8" strokeWidth={2.6} /> CALL TAXI
               </div>
               <p className="text-[12px] font-bold mt-1">{t.sub}</p>
-              <p className="text-[11px] font-medium mt-1 flex items-center gap-1">
-                <span className="bg-black text-[var(--taxi)] px-1.5 py-0.5 rounded-full text-[10px]">
-                  LIVE APP
-                </span>{' '}
-                All-India • Seedha booking
+              <p className="text-[11px] font-medium mt-1 flex items-center gap-1.5">
+                <span className="bg-black text-[var(--taxi)] px-2 py-0.5 rounded-full text-[10px] font-black">
+                  {syncBadgeLabel}
+                </span>
+                All-India • Real-time
               </p>
             </div>
-            <label className="shrink-0 bg-black text-white rounded-xl px-2 py-2">
-              <span className="flex items-center gap-1 text-[10px] font-bold">
-                <Languages className="w-3.5 h-3.5" /> BHASHA
-              </span>
-              <select
-                value={language}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setLanguage(val);
-                  try {
-                    localStorage.setItem('papacab_lang_v1', val);
-                  } catch {
-                    // ignore storage quota errors
-                  }
-                }}
-                className="bg-black text-white text-[13px] font-bold w-[104px] mt-0.5"
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setNotifOpen((p) => !p)}
+                aria-label="Notifications"
+                className="relative bg-black text-white rounded-xl p-2.5"
               >
-                {LANGUAGES.map((lang) => (
-                  <option key={lang} value={lang}>
-                    {lang}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <Bell className="w-4 h-4 text-[var(--taxi)]" />
+                {notifications.length > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-[#D92D20] text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center">
+                    {Math.min(9, notifications.length)}
+                  </span>
+                )}
+              </button>
+              <label className="bg-black text-white rounded-xl px-2 py-1.5">
+                <span className="flex items-center gap-1 text-[10px] font-bold">
+                  <Languages className="w-3.5 h-3.5" /> BHASHA
+                </span>
+                <select
+                  value={language}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setLanguage(val);
+                    try {
+                      localStorage.setItem('papacab_lang_v1', val);
+                    } catch {
+                      // ignore storage quota errors
+                    }
+                  }}
+                  className="bg-black text-white text-[12px] font-bold w-[92px] mt-0.5"
+                >
+                  {LANGUAGES.map((lang) => (
+                    <option key={lang} value={lang}>
+                      {lang}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
           </div>
           <div className="bg-black text-[var(--taxi)] text-center text-[11px] font-bold py-1.5 tracking-wide px-2">
             ALL INDIA • {INDIAN_CITIES.length}+ SHEHER • SHARED + PRIVATE • FINAL PRICE
           </div>
         </header>
+
+        {/* Live Push Toast */}
+        {liveToast && (
+          <div className="mx-4 mt-3 bg-black text-white border-2 border-[var(--taxi)] rounded-2xl p-3 flex items-start justify-between gap-2 shadow-lg">
+            <div className="text-[12px]">
+              <b className="text-[var(--taxi)] block">{liveToast.title}</b>
+              <span>{liveToast.body}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setLiveToast(null)}
+              aria-label="Close alert"
+              className="text-white/70 p-0.5"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Notification Drawer */}
+        {notifOpen && (
+          <section className="mx-4 mt-3 bg-[var(--card)] border-2 border-black rounded-2xl p-3 shadow-lg">
+            <div className="flex items-center justify-between">
+              <b className="text-[14px] flex items-center gap-1.5">
+                <Bell className="w-4 h-4" /> Live Notifications ({notifications.length})
+              </b>
+              <button
+                type="button"
+                onClick={() => setNotifOpen(false)}
+                className="border border-black rounded-lg p-1"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            {notifications.length === 0 ? (
+              <p className="text-[12px] text-[var(--muted)] mt-2">Abhi koi naya alert nahi hai.</p>
+            ) : (
+              <div className="space-y-2 mt-2 max-h-52 overflow-y-auto">
+                {notifications.map((n) => (
+                  <div key={n.id} className="bg-[var(--soft)] text-black rounded-xl p-2 text-[12px]">
+                    <b className="block">{n.title}</b>
+                    <span>{n.body}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Tabs */}
         {activeTab === 'search' && (
@@ -388,6 +598,9 @@ export default function App() {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onTrackBooking={handleTrackBooking}
+            onDetectGps={handleDetectGps}
+            gpsBusy={gpsBusy}
+            gpsNotice={gpsNotice}
           />
         )}
 
@@ -427,11 +640,14 @@ export default function App() {
             }}
             onBookDriverFromMap={(drv) => handleBookFromDrivers(drv, 'shared')}
             sosOpen={sosOpen}
-            setSosOpen={setSosOpen}
+            setSosOpen={handleToggleSos}
             onGoToRides={() => {
               setActiveTab('rides');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
+            userCoords={userCoords}
+            onDetectGps={handleDetectGps}
+            gpsBusy={gpsBusy}
           />
         )}
 
@@ -458,7 +674,7 @@ export default function App() {
             bookings={bookings}
             emergencyPhone={profile.emergency}
             sosOpen={sosOpen}
-            setSosOpen={setSosOpen}
+            setSosOpen={handleToggleSos}
             onGoToSearch={() => {
               setActiveTab('search');
               window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -480,11 +696,20 @@ export default function App() {
               setActiveTab(tab);
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            onToggleVerifyDriver={(id) => setDrivers(db.toggleVerifyDriver(id))}
-            onUpdateDriver={(id, patch) => setDrivers(db.updateDriver(id, patch))}
-            onDeleteDriver={(id) => setDrivers(db.deleteDriver(id))}
+            onToggleVerifyDriver={(id, pin) =>
+              handleOwnerAction('verify', {
+                id,
+                pin,
+                driver: drivers.find((d) => d.id === id),
+              })
+            }
+            onUpdateDriver={(id, patch, pin) => handleOwnerAction('update', { id, patch, pin })}
+            onDeleteDriver={(id, pin) => handleOwnerAction('delete', { id, pin })}
             onUpdateBookingStatus={handleUpdateBookingStatus}
             onResetAllData={handleResetAll}
+            syncMode={syncMode}
+            onVerifyOwnerPin={(pin) => syncVerifyOwnerPin(syncMode, pin)}
+            onReconnectSync={() => setSyncEpoch((e) => e + 1)}
           />
         )}
 

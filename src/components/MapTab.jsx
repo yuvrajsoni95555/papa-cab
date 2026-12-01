@@ -79,16 +79,16 @@ export default function MapTab({
   }
 
   return (
-    <main className="px-4 pt-4">
+    <main className="px-4 pt-4 motion-tab">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="bg-black text-[var(--taxi)] rounded-xl p-2">
+        <div className="flex items-center gap-2.5">
+          <span className="bg-dual-tone rounded-2xl p-2.5 shadow-sm">
             <MapIcon className="w-6 h-6" />
           </span>
           <div>
-            <h1 className="font-display font-black text-[26px] leading-none">{t.liveMapTitle}</h1>
-            <p className="text-[13px] text-[var(--muted)]">
-              {drivers.length} All-India drivers live map par — pin dabao ya kisi bhi city ka route dekho.
+            <h1 className="font-display font-black text-[25px] leading-none">{t.liveMapTitle}</h1>
+            <p className="text-[13px] text-[var(--muted)] mt-0.5">
+              {drivers.length} All-India drivers live map par — pin dabao ya route dekho.
             </p>
           </div>
         </div>
@@ -96,25 +96,25 @@ export default function MapTab({
           type="button"
           disabled={gpsBusy}
           onClick={onDetectGps}
-          className="shrink-0 bg-[var(--taxi)] text-black border-2 border-black font-black text-[12px] px-2.5 py-2 rounded-xl flex items-center gap-1"
+          className="motion-btn shrink-0 bg-dual-tone font-bold text-[12px] px-3 py-2 rounded-xl flex items-center gap-1 shadow-sm"
         >
           <LocateFixed className="w-4 h-4" /> {gpsBusy ? '...' : 'My GPS'}
         </button>
       </div>
 
       {/* All-India Route Explorer */}
-      <section className="bg-[var(--card)] border-2 border-black rounded-[22px] p-4 mt-4">
+      <section className="luxury-card rounded-[24px] p-4 mt-4">
         <h2 className="font-display font-extrabold text-[18px]">Route Map par Dekho (All India)</h2>
         <div className="grid grid-cols-[1fr_auto_1fr] gap-2 items-end mt-3">
           <label className="block min-w-0">
-            <span className="text-[11px] font-bold">FROM</span>
+            <span className="text-[11px] font-bold text-[var(--muted)]">FROM</span>
             <select
               value={routeFrom}
               onChange={(e) => {
                 setRouteFrom(e.target.value);
                 setShowRoute(false);
               }}
-              className="w-full mt-1 border-2 border-black rounded-xl px-2 py-3 bg-[var(--surface)] font-bold text-[13px]"
+              className="luxury-input w-full mt-1 rounded-xl px-2.5 py-3 font-bold text-[13px]"
             >
               {INDIAN_CITIES.map((c) => (
                 <option key={c} value={c}>
@@ -128,20 +128,20 @@ export default function MapTab({
             type="button"
             onClick={onSwapMapRoute}
             aria-label="From aur To badlo"
-            className="border-2 border-black rounded-xl p-3 bg-[var(--taxi)] text-black"
+            className="motion-btn rounded-xl p-3 bg-dual-tone shadow-sm"
           >
             <ArrowRightLeft className="w-4 h-4" />
           </button>
 
           <label className="block min-w-0">
-            <span className="text-[11px] font-bold">TO</span>
+            <span className="text-[11px] font-bold text-[var(--muted)]">TO</span>
             <select
               value={routeTo}
               onChange={(e) => {
                 setRouteTo(e.target.value);
                 setShowRoute(false);
               }}
-              className="w-full mt-1 border-2 border-black rounded-xl px-2 py-3 bg-[var(--surface)] font-bold text-[13px]"
+              className="luxury-input w-full mt-1 rounded-xl px-2.5 py-3 font-bold text-[13px]"
             >
               {INDIAN_CITIES.map((c) => (
                 <option key={c} value={c}>
@@ -161,30 +161,30 @@ export default function MapTab({
                 `${routeFrom} → ${routeTo} route map par draw ho gaya (${routeInfo.distanceKm || 0} km).`
               );
             }}
-            className="bg-black text-[var(--taxi)] font-black py-3 rounded-xl flex items-center justify-center gap-1.5 text-[13px]"
+            className="motion-btn bg-dual-luxury font-bold py-3 rounded-xl flex items-center justify-center gap-1.5 text-[13px]"
           >
-            <Route className="w-4 h-4" /> {t.showRouteBtn}
+            <Route className="w-4 h-4 text-[var(--pink-glow)]" /> {t.showRouteBtn}
           </button>
           <button
             type="button"
             onClick={() => onBookRouteInSearch(routeFrom, routeTo)}
-            className="bg-[var(--taxi)] text-black border-2 border-black font-black py-3 rounded-xl text-[13px]"
+            className="motion-btn bg-dual-tone font-bold py-3 rounded-xl text-[13px] shadow-sm"
           >
             Is Route Pe Book Karo →
           </button>
         </div>
 
         {showRoute && (
-          <div className="mt-3 bg-[var(--soft)] text-black border-2 border-black rounded-2xl p-3">
+          <div className="motion-drawer mt-3 bg-[var(--soft)] text-[var(--ink)] border border-[var(--line)] rounded-2xl p-3">
             <div className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full bg-black shrink-0" />
-              <span className="flex-1 h-[3px] bg-black rounded-full relative">
+              <span className="w-3 h-3 rounded-full bg-[var(--maroon)] shrink-0" />
+              <span className="flex-1 h-[3px] bg-[var(--line)] rounded-full relative">
                 <span
-                  className="absolute left-0 top-[-1px] h-[5px] bg-[var(--taxi)] rounded-full border border-black"
+                  className="absolute left-0 top-[-1px] h-[5px] bg-dual-tone rounded-full transition-all duration-500"
                   style={{ width: `${trackingProgress}%` }}
                 />
               </span>
-              <span className="w-3 h-3 rounded-full bg-[var(--taxi)] border-2 border-black shrink-0" />
+              <span className="w-3 h-3 rounded-full bg-[var(--darkpink)] shrink-0" />
             </div>
             <div className="flex justify-between mt-1 font-bold text-[13px]">
               <span>{routeFrom}</span>
@@ -203,7 +203,7 @@ export default function MapTab({
         )}
 
         {mapStatusMsg && (
-          <p className="mt-3 text-[13px] font-bold bg-[var(--soft)] text-black p-2.5 rounded-xl border border-black/30">
+          <p className="motion-drawer mt-3 text-[13px] font-bold bg-[var(--soft)] text-[var(--maroon)] p-2.5 rounded-xl border border-[var(--line)]">
             {mapStatusMsg}
           </p>
         )}
@@ -213,7 +213,7 @@ export default function MapTab({
       <section className="mt-4">
         <Suspense
           fallback={
-            <div className="h-[420px] w-full rounded-[22px] border-2 border-black bg-[var(--soft)] flex items-center justify-center font-bold text-[14px]">
+            <div className="h-[420px] w-full rounded-[22px] border border-[var(--line)] bg-[var(--soft)] flex items-center justify-center font-bold text-[14px]">
               All-India Map load ho raha hai…
             </div>
           }
@@ -238,7 +238,7 @@ export default function MapTab({
         </Suspense>
 
         {/* Driver List Synced with Pins */}
-        <div className="mt-3 space-y-2">
+        <div className="mt-3 space-y-2.5">
           {drivers.map((drv, idx) => {
             const isSelected = selectedMapIdx === idx;
             return (
@@ -251,19 +251,19 @@ export default function MapTab({
                   setSelectedMapIdx(idx);
                   setMapStatusMsg(`${drv.name} (${drv.city}) — pin ${idx + 1} chuna gaya.`);
                 }}
-                className={`map-row bg-[var(--card)] border-2 rounded-2xl p-3 cursor-pointer transition ${
-                  isSelected ? 'map-selected' : 'border-[var(--line)]'
+                className={`motion-card map-row luxury-card rounded-2xl p-3 cursor-pointer ${
+                  isSelected ? 'map-selected' : ''
                 }`}
               >
                 <div className="flex gap-3 items-center">
-                  <span className="w-9 h-9 shrink-0 rounded-full bg-black text-[var(--taxi)] flex items-center justify-center font-black">
+                  <span className="w-9 h-9 shrink-0 rounded-full bg-dual-tone flex items-center justify-center font-black shadow-sm">
                     {idx + 1}
                   </span>
                   <div className="flex-1 min-w-0">
                     <b className="block text-[14px] [overflow-wrap:anywhere]">
                       {drv.city} — {drv.name}, {drv.car}
                     </b>
-                    <p className="text-[12px] opacity-80">
+                    <p className="text-[12px] text-[var(--muted)]">
                       {drv.plate} • {formatINR(drv.fare)}/seat • {drv.seatsLeft} seats khali
                     </p>
                   </div>
@@ -273,7 +273,7 @@ export default function MapTab({
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="bg-[var(--taxi)] text-black border-2 border-black font-bold text-[11px] px-2.5 py-1.5 rounded-xl text-center"
+                      className="motion-btn bg-dual-tone font-bold text-[11px] px-2.5 py-1.5 rounded-xl text-center"
                     >
                       Directions
                     </a>
@@ -283,7 +283,7 @@ export default function MapTab({
                         e.stopPropagation();
                         onBookDriverFromMap(drv);
                       }}
-                      className="bg-black text-white font-bold text-[11px] px-2.5 py-1.5 rounded-xl"
+                      className="motion-btn bg-dual-luxury font-bold text-[11px] px-2.5 py-1.5 rounded-xl"
                     >
                       Book
                     </button>
@@ -295,13 +295,13 @@ export default function MapTab({
         </div>
       </section>
 
-      {/* Live Tracking Card (Bound to Real Booking or Selected Driver) */}
-      <section className="mt-4 bg-black text-white rounded-[22px] p-4 border-2 border-black">
+      {/* Live Tracking Card */}
+      <section className="mt-4 bg-dual-luxury rounded-[24px] p-4 shadow-lg border border-white/10">
         <div className="flex items-center justify-between">
           <h2 className="font-display font-extrabold text-[19px] flex gap-2 items-center">
-            <LocateFixed className="w-5 h-5 text-[var(--taxi)]" /> Live Tracking
+            <LocateFixed className="w-5 h-5 text-[var(--pink-glow)]" /> Live Tracking
           </h2>
-          <span className="flex items-center gap-1 bg-green-500 text-white text-[11px] font-black px-2 py-1 rounded-full">
+          <span className="flex items-center gap-1 bg-green-600 text-white text-[11px] font-black px-2.5 py-1 rounded-full">
             <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
             {trackingPaused ? 'PAUSED' : 'LIVE'}
           </span>
@@ -312,25 +312,24 @@ export default function MapTab({
             <img
               src={getCarImage(trackedDriver.car)}
               alt={trackedDriver.car}
-              className="w-full h-[135px] object-cover rounded-xl mt-3"
+              loading="lazy"
+              className="w-full h-[135px] object-cover rounded-2xl mt-3"
             />
             <div className="flex gap-3 mt-3">
-              <div className="w-12 h-12 rounded-full bg-[var(--taxi)] text-black flex items-center justify-center font-black text-[18px] shrink-0">
+              <div className="w-12 h-12 rounded-full bg-dual-tone flex items-center justify-center font-black text-[18px] shrink-0">
                 {trackedDriver.name[0]}
               </div>
               <div className="min-w-0 flex-1">
-                <b className="block [overflow-wrap:anywhere]">
-                  Driver {trackedDriver.name}
-                </b>
+                <b className="block [overflow-wrap:anywhere]">Driver {trackedDriver.name}</b>
                 <p className="text-[13px] text-white/75">
                   {trackedDriver.car} • {trackedDriver.plate} • {trackedDriver.city}
                 </p>
-                <p className="text-[12px] text-[var(--taxi)] font-bold">
+                <p className="text-[12px] text-[var(--pink-glow)] font-bold">
                   Route: {trackedRouteFrom} → {trackedRouteTo}
                   {activeTrackingBooking ? ` • OTP: ${activeTrackingBooking.otp}` : ''}
                 </p>
                 <p className="text-[13px] mt-0.5">
-                  <b className="text-[var(--taxi)]">{remainingKm.toFixed(1)} km bacha hai</b> • ~
+                  <b className="text-[var(--pink-glow)]">{remainingKm.toFixed(1)} km bacha hai</b> • ~
                   {remainingMins} min
                 </p>
               </div>
@@ -343,13 +342,13 @@ export default function MapTab({
             <span>{trackedRouteFrom.toUpperCase()}</span>
             <span>{trackedRouteTo.toUpperCase()}</span>
           </div>
-          <div className="relative h-3 bg-white/20 rounded-full mt-1">
+          <div className="relative h-3 bg-white/15 rounded-full mt-1">
             <div
-              className="absolute inset-y-0 left-0 bg-[var(--taxi)] rounded-full transition-all duration-500"
+              className="absolute inset-y-0 left-0 bg-dual-tone rounded-full transition-all duration-500"
               style={{ width: `${trackingProgress}%` }}
             />
             <span
-              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-[var(--taxi)] border-2 border-white shadow transition-all duration-500"
+              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-5 h-5 rounded-full bg-dual-tone border-2 border-white shadow transition-all duration-500"
               style={{ left: `${trackingProgress}%` }}
               aria-label="Driver live location"
             />
@@ -362,12 +361,11 @@ export default function MapTab({
           </div>
         </div>
 
-        {/* Tracking Controls */}
         <div className="grid grid-cols-3 gap-2 mt-3">
           <button
             type="button"
             onClick={() => setTrackingPaused((p) => !p)}
-            className="bg-white/15 text-white font-bold py-2 rounded-xl text-[12px] flex items-center justify-center gap-1"
+            className="motion-btn bg-white/15 text-white font-bold py-2 rounded-xl text-[12px] flex items-center justify-center gap-1"
           >
             {trackingPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
             {trackingPaused ? 'Resume' : 'Pause'}
@@ -375,14 +373,14 @@ export default function MapTab({
           <button
             type="button"
             onClick={onResetTracking}
-            className="bg-white/15 text-white font-bold py-2 rounded-xl text-[12px] flex items-center justify-center gap-1"
+            className="motion-btn bg-white/15 text-white font-bold py-2 rounded-xl text-[12px] flex items-center justify-center gap-1"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Reset
           </button>
           {trackedDriver && (
             <a
               href={`tel:${trackedDriver.phone.replace(/\s+/g, '')}`}
-              className="bg-[var(--green)] text-white font-bold py-2 rounded-xl text-[12px] flex items-center justify-center gap-1"
+              className="motion-btn bg-[var(--green)] text-white font-bold py-2 rounded-xl text-[12px] flex items-center justify-center gap-1"
             >
               <Phone className="w-3.5 h-3.5" /> Call
             </a>
@@ -399,7 +397,7 @@ export default function MapTab({
                 onBookDriverFromMap(trackedDriver);
               }
             }}
-            className="bg-[var(--taxi)] text-black font-bold py-2.5 rounded-xl text-[13px]"
+            className="motion-btn bg-dual-tone font-bold py-2.5 rounded-xl text-[13px]"
           >
             {activeTrackingBooking ? 'Meri Ride Dekho' : 'Is Driver ko Book Karo'}
           </button>
@@ -407,7 +405,7 @@ export default function MapTab({
             <button
               type="button"
               onClick={() => onCompleteTrackedRide(activeTrackingBooking.id)}
-              className="bg-green-600 text-white font-bold py-2.5 rounded-xl text-[13px]"
+              className="motion-btn bg-green-600 text-white font-bold py-2.5 rounded-xl text-[13px]"
             >
               Ride Complete Karo
             </button>
@@ -415,7 +413,7 @@ export default function MapTab({
             <button
               type="button"
               onClick={() => setSosOpen((prev) => !prev)}
-              className="bg-[#D92D20] text-white font-bold py-2.5 rounded-xl text-[13px]"
+              className="motion-btn bg-[#BE123C] text-white font-bold py-2.5 rounded-xl text-[13px]"
             >
               SOS
             </button>
@@ -423,21 +421,24 @@ export default function MapTab({
         </div>
 
         {sosOpen && (
-          <div className="mt-3 bg-red-50 text-red-900 rounded-xl p-3 text-[13px] font-bold">
+          <div className="motion-drawer mt-3 bg-rose-50 text-rose-950 rounded-xl p-3 text-[13px] font-bold">
             <p>
-              SOS ON hai! {activeTrackingBooking ? `Booking ${activeTrackingBooking.bookingId} • OTP ${activeTrackingBooking.otp}` : ''}
+              SOS ON hai!{' '}
+              {activeTrackingBooking
+                ? `Booking ${activeTrackingBooking.bookingId} • OTP ${activeTrackingBooking.otp}`
+                : ''}
             </p>
             <div className="flex gap-2 mt-2">
               <a
                 href="tel:112"
-                className="bg-[#D92D20] text-white px-3 py-1.5 rounded-lg text-[12px]"
+                className="motion-btn bg-[#BE123C] text-white px-3 py-1.5 rounded-lg text-[12px]"
               >
                 Call 112 (Emergency)
               </a>
               <button
                 type="button"
                 onClick={() => setSosOpen(false)}
-                className="bg-black text-white px-3 py-1.5 rounded-lg text-[12px]"
+                className="motion-btn bg-dual-luxury px-3 py-1.5 rounded-lg text-[12px]"
               >
                 Band Karo
               </button>

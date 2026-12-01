@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   BadgeCheck,
   ChevronRight,
@@ -40,11 +40,9 @@ export default function ProfileTab({
   const [profileDraft, setProfileDraft] = useState(profile);
   const [profileMsg, setProfileMsg] = useState('');
 
-  // Cloud Sync / Supabase Settings state
   const [syncCfg, setSyncCfg] = useState(() => getSyncConfig());
   const [syncSavedMsg, setSyncSavedMsg] = useState('');
 
-  // Owner Dashboard states
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [verifiedPin, setVerifiedPin] = useState('');
@@ -64,23 +62,29 @@ export default function ProfileTab({
   });
   const [confirmReset, setConfirmReset] = useState(false);
 
-  const activeOrCompletedBookings = bookings.filter((b) => b.status !== 'Cancelled');
-  const completedCount = bookings.filter((b) => b.status === 'Completed').length;
-  const today = todayISO();
-  const thisMonth = today.slice(0, 7);
-
-  const todayCommission = activeOrCompletedBookings
-    .filter((b) => (b.date || '').slice(0, 10) === today)
-    .reduce((acc, b) => acc + (Number(b.commission) || 0), 0);
-
-  const monthCommission = activeOrCompletedBookings
-    .filter((b) => (b.date || '').slice(0, 7) === thisMonth)
-    .reduce((acc, b) => acc + (Number(b.commission) || 0), 0);
-
-  const totalCommission = activeOrCompletedBookings.reduce(
-    (acc, b) => acc + (Number(b.commission) || 0),
-    0
-  );
+  const {
+    activeOrCompletedBookings,
+    completedCount,
+    todayCommission,
+    monthCommission,
+    totalCommission,
+  } = useMemo(() => {
+    const active = bookings.filter((b) => b.status !== 'Cancelled');
+    const completed = bookings.filter((b) => b.status === 'Completed').length;
+    const today = todayISO();
+    const thisMonth = today.slice(0, 7);
+    return {
+      activeOrCompletedBookings: active,
+      completedCount: completed,
+      todayCommission: active
+        .filter((b) => (b.date || '').slice(0, 10) === today)
+        .reduce((acc, b) => acc + (Number(b.commission) || 0), 0),
+      monthCommission: active
+        .filter((b) => (b.date || '').slice(0, 7) === thisMonth)
+        .reduce((acc, b) => acc + (Number(b.commission) || 0), 0),
+      totalCommission: active.reduce((acc, b) => acc + (Number(b.commission) || 0), 0),
+    };
+  }, [bookings]);
 
   function handleStartEditDriver(drv) {
     setEditingDriver(drv);
@@ -131,16 +135,16 @@ export default function ProfileTab({
   }
 
   return (
-    <main className="px-4 pt-4">
+    <main className="px-4 pt-4 motion-tab">
       {/* Owner Dashboard */}
       {ownerUnlocked && (
-        <section className="bg-black text-white rounded-[26px] p-4 border-2 border-black mb-4">
+        <section className="motion-drawer bg-dual-luxury rounded-[26px] p-4 border border-white/15 mb-4 shadow-xl">
           <div className="flex items-start justify-between gap-2">
             <div>
               <h2 className="font-display font-black text-[22px] leading-tight flex items-center gap-2">
-                <Lock className="w-5 h-5 text-[var(--taxi)]" /> OWNER DASHBOARD
+                <Lock className="w-5 h-5 text-[var(--pink-glow)]" /> OWNER DASHBOARD
               </h2>
-              <p className="text-white/70 text-[12px] mt-1">
+              <p className="text-white/75 text-[12px] mt-1">
                 Live bookings, 6% commission, driver verify / edit / delete controls.
               </p>
             </div>
@@ -151,48 +155,50 @@ export default function ProfileTab({
                 setEditingDriver(null);
                 setConfirmDeleteId(null);
               }}
-              className="shrink-0 bg-[var(--taxi)] text-black font-black text-[12px] px-3 py-2 rounded-xl flex items-center gap-1"
+              className="motion-btn shrink-0 bg-dual-tone font-black text-[12px] px-3 py-2 rounded-xl flex items-center gap-1"
             >
               <X className="w-4 h-4" /> Lock / Band Karo
             </button>
           </div>
 
           {ownerStatusMsg && (
-            <p className="mt-3 bg-white text-black rounded-xl p-3 text-[13px] font-bold">
+            <p className="motion-drawer mt-3 bg-white text-[var(--ink)] rounded-xl p-3 text-[13px] font-bold">
               {ownerStatusMsg}
             </p>
           )}
 
-          <div className="grid grid-cols-3 gap-2 mt-4 text-center text-black">
-            <div className="bg-white rounded-xl p-2">
-              <span className="text-[10px] font-bold block leading-tight">
+          <div className="grid grid-cols-3 gap-2 mt-4 text-center">
+            <div className="bg-white text-[var(--ink)] rounded-2xl p-2.5">
+              <span className="text-[10px] font-bold block leading-tight text-[var(--muted)]">
                 AAJ KI COMMISSION
               </span>
-              <b className="block text-[16px]">{formatINR(todayCommission)}</b>
+              <b className="block text-[16px] mt-0.5">{formatINR(todayCommission)}</b>
             </div>
-            <div className="bg-[var(--taxi)] rounded-xl p-2">
-              <span className="text-[10px] font-bold block leading-tight">
+            <div className="bg-dual-tone rounded-2xl p-2.5">
+              <span className="text-[10px] font-bold block leading-tight text-white/85">
                 IS MAHINE KI COMMISSION
               </span>
-              <b className="block text-[16px]">{formatINR(monthCommission)}</b>
+              <b className="block text-[16px] mt-0.5">{formatINR(monthCommission)}</b>
             </div>
-            <div className="bg-white rounded-xl p-2">
-              <span className="text-[10px] font-bold block leading-tight">ACTIVE BOOKINGS</span>
-              <b className="block text-[16px]">{activeOrCompletedBookings.length}</b>
+            <div className="bg-white text-[var(--ink)] rounded-2xl p-2.5">
+              <span className="text-[10px] font-bold block leading-tight text-[var(--muted)]">
+                ACTIVE BOOKINGS
+              </span>
+              <b className="block text-[16px] mt-0.5">{activeOrCompletedBookings.length}</b>
             </div>
           </div>
 
-          <p className="text-[12px] text-white/75 mt-3">
+          <p className="text-[12px] text-white/80 mt-3">
             Kul commission (cancelled chhod kar):{' '}
-            <b className="text-[var(--taxi)]">{formatINR(totalCommission)}</b> • Total rides:{' '}
-            <b className="text-[var(--taxi)]">{bookings.length}</b>
+            <b className="text-[var(--pink-glow)]">{formatINR(totalCommission)}</b> • Total rides:{' '}
+            <b className="text-[var(--pink-glow)]">{bookings.length}</b>
           </p>
 
           <h3 className="font-black mt-5 text-[16px]">Per-Ride Table</h3>
-          <div className="bg-white text-black rounded-2xl mt-2 overflow-x-auto">
+          <div className="bg-white text-[var(--ink)] rounded-2xl mt-2 overflow-x-auto">
             <table className="w-full min-w-[680px] text-left text-[12px]">
               <thead>
-                <tr className="border-b-2 border-black">
+                <tr className="border-b border-[var(--line)]">
                   <th className="px-2 py-2">Date</th>
                   <th className="px-2 py-2">Route</th>
                   <th className="px-2 py-2">Driver</th>
@@ -221,11 +227,11 @@ export default function ProfileTab({
                         <b>{b.bookingId}</b> ({b.status})
                       </td>
                       <td className="px-2 py-2">{formatINR(b.totalPaid)}</td>
-                      <td className="px-2 py-2 font-black">
+                      <td className="px-2 py-2 font-black text-[var(--crimson)]">
                         {b.status === 'Cancelled' ? '₹0' : formatINR(b.commission)}
                       </td>
                       <td className="px-2 py-2 whitespace-nowrap">
-                        {b.status === 'Confirmed' && (
+                        {(b.status === 'Confirmed' || b.status === 'On Trip') && (
                           <div className="flex gap-1">
                             <button
                               type="button"
@@ -237,7 +243,7 @@ export default function ProfileTab({
                             <button
                               type="button"
                               onClick={() => onUpdateBookingStatus(b.id, 'Cancelled')}
-                              className="bg-red-600 text-white px-2 py-1 rounded text-[11px] font-bold"
+                              className="bg-rose-600 text-white px-2 py-1 rounded text-[11px] font-bold"
                             >
                               Cancel
                             </button>
@@ -256,11 +262,11 @@ export default function ProfileTab({
           </h3>
           <div className="space-y-2 mt-2">
             {drivers.map((drv) => (
-              <div key={drv.id} className="bg-white text-black rounded-xl p-3">
+              <div key={drv.id} className="bg-white text-[var(--ink)] rounded-2xl p-3">
                 <div className="flex justify-between gap-2 items-start">
                   <div className="min-w-0">
                     <b className="[overflow-wrap:anywhere]">{drv.name}</b>
-                    <p className="text-[12px]">
+                    <p className="text-[12px] text-[var(--muted)]">
                       {drv.car} • {drv.plate} • {drv.city} • {drv.type} • {formatINR(drv.fare)}/seat
                     </p>
                   </div>
@@ -273,10 +279,10 @@ export default function ProfileTab({
                           `${drv.name} ${drv.verified ? 'unverified' : 'verified'} mark ho gaya.`
                         );
                       }}
-                      className={`px-2 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 ${
+                      className={`motion-btn px-2 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1 ${
                         drv.verified
-                          ? 'bg-green-100 text-green-800 border border-green-400'
-                          : 'bg-yellow-100 text-black border border-yellow-400'
+                          ? 'bg-green-100 text-green-800 border border-green-300'
+                          : 'bg-[var(--soft)] text-[var(--maroon)] border border-[var(--line)]'
                       }`}
                     >
                       <BadgeCheck className="w-3.5 h-3.5" />
@@ -285,14 +291,14 @@ export default function ProfileTab({
                     <button
                       type="button"
                       onClick={() => handleStartEditDriver(drv)}
-                      className="bg-black text-[var(--taxi)] px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1"
+                      className="motion-btn bg-dual-tone px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1"
                     >
                       <Pencil className="w-3.5 h-3.5" /> Edit
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteId(drv.id)}
-                      className="bg-[#D92D20] text-white px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1"
+                      className="motion-btn bg-[#BE123C] text-white px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center gap-1"
                     >
                       <Trash2 className="w-3.5 h-3.5" /> Delete
                     </button>
@@ -300,8 +306,8 @@ export default function ProfileTab({
                 </div>
 
                 {confirmDeleteId === drv.id && (
-                  <div className="mt-2 bg-red-50 border border-red-300 rounded-lg p-2 text-[13px]">
-                    <p className="font-bold text-red-700">
+                  <div className="motion-drawer mt-2 bg-rose-50 border border-rose-300 rounded-lg p-2 text-[13px]">
+                    <p className="font-bold text-rose-700">
                       Pakka delete karna hai? {drv.name} hat jayega.
                     </p>
                     <div className="flex gap-2 mt-2">
@@ -312,14 +318,14 @@ export default function ProfileTab({
                           setOwnerStatusMsg(`${drv.name} delete ho gaya.`);
                           setConfirmDeleteId(null);
                         }}
-                        className="bg-[#D92D20] text-white px-3 py-1.5 rounded-lg font-bold text-[12px]"
+                        className="motion-btn bg-[#BE123C] text-white px-3 py-1.5 rounded-lg font-bold text-[12px]"
                       >
                         Haan, Delete Karo
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(null)}
-                        className="bg-black text-white px-3 py-1.5 rounded-lg font-bold text-[12px]"
+                        className="motion-btn bg-dual-luxury px-3 py-1.5 rounded-lg font-bold text-[12px]"
                       >
                         Cancel
                       </button>
@@ -331,14 +337,14 @@ export default function ProfileTab({
           </div>
 
           {editingDriver && (
-            <div className="bg-white text-black rounded-2xl p-3 mt-3">
+            <div className="motion-drawer bg-white text-[var(--ink)] rounded-2xl p-3 mt-3">
               <div className="flex justify-between items-center">
                 <h4 className="font-black">Edit Driver — {editingDriver.name}</h4>
                 <button
                   type="button"
                   onClick={() => setEditingDriver(null)}
                   aria-label="Edit band karo"
-                  className="border rounded-lg p-1"
+                  className="border border-[var(--line)] rounded-lg p-1"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -348,31 +354,31 @@ export default function ProfileTab({
                   value={editForm.name}
                   onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
                   placeholder="Naam"
-                  className="w-full border rounded-xl px-3 py-2"
+                  className="luxury-input w-full rounded-xl px-3 py-2"
                 />
                 <input
                   value={editForm.mobile}
                   onChange={(e) => setEditForm({ ...editForm, mobile: e.target.value })}
                   placeholder="Mobile"
-                  className="w-full border rounded-xl px-3 py-2"
+                  className="luxury-input w-full rounded-xl px-3 py-2"
                 />
                 <input
                   value={editForm.car}
                   onChange={(e) => setEditForm({ ...editForm, car: e.target.value })}
                   placeholder="Gaadi"
-                  className="w-full border rounded-xl px-3 py-2"
+                  className="luxury-input w-full rounded-xl px-3 py-2"
                 />
                 <input
                   value={editForm.plate}
                   onChange={(e) => setEditForm({ ...editForm, plate: e.target.value })}
                   placeholder="Plate"
-                  className="w-full border rounded-xl px-3 py-2"
+                  className="luxury-input w-full rounded-xl px-3 py-2"
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <select
                     value={editForm.city}
                     onChange={(e) => setEditForm({ ...editForm, city: e.target.value })}
-                    className="border rounded-xl px-2 py-2"
+                    className="luxury-input rounded-xl px-2 py-2"
                   >
                     {INDIAN_CITIES.map((c) => (
                       <option key={c} value={c}>
@@ -383,7 +389,7 @@ export default function ProfileTab({
                   <select
                     value={editForm.type}
                     onChange={(e) => setEditForm({ ...editForm, type: e.target.value })}
-                    className="border rounded-xl px-2 py-2"
+                    className="luxury-input rounded-xl px-2 py-2"
                   >
                     {CAR_TYPES.map((c) => (
                       <option key={c.id} value={c.name}>
@@ -398,14 +404,14 @@ export default function ProfileTab({
                     type="number"
                     value={editForm.fare}
                     onChange={(e) => setEditForm({ ...editForm, fare: e.target.value })}
-                    className="w-full border rounded-xl px-3 py-2 mt-1"
+                    className="luxury-input w-full rounded-xl px-3 py-2 mt-1"
                   />
                 </label>
               </div>
               <button
                 type="button"
                 onClick={handleSaveDriverEdit}
-                className="w-full mt-3 bg-black text-[var(--taxi)] font-black py-2.5 rounded-xl"
+                className="motion-btn w-full mt-3 bg-dual-tone font-black py-2.5 rounded-xl"
               >
                 Edit Save Karo
               </button>
@@ -416,10 +422,10 @@ export default function ProfileTab({
 
       {/* Owner PIN Modal */}
       {!ownerUnlocked && pinModalOpen && (
-        <section className="bg-[var(--card)] border-2 border-black rounded-[22px] p-4 mb-4">
+        <section className="motion-drawer luxury-card rounded-[24px] p-4 mb-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display font-extrabold text-[19px] flex items-center gap-2">
-              <Lock className="w-5 h-5" /> Owner PIN
+              <Lock className="w-5 h-5 text-[var(--crimson)]" /> Owner PIN
             </h2>
             <button
               type="button"
@@ -428,13 +434,13 @@ export default function ProfileTab({
                 setPinError('');
               }}
               aria-label="Owner PIN band karo"
-              className="border-2 border-black rounded-lg p-1"
+              className="border border-[var(--line)] rounded-lg p-1"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
           <label className="block mt-3">
-            <span className="text-[12px] font-bold">Owner PIN (Demo: 1234)</span>
+            <span className="text-[12px] font-bold text-[var(--muted)]">Owner PIN (Demo: 1234)</span>
             <input
               type="password"
               inputMode="numeric"
@@ -444,10 +450,10 @@ export default function ProfileTab({
                 setPinError('');
               }}
               placeholder="Owner PIN"
-              className="w-full mt-1 border-2 border-black rounded-xl px-3 py-3 bg-[var(--surface)]"
+              className="luxury-input w-full mt-1 rounded-2xl px-3.5 py-3"
             />
           </label>
-          {pinError && <p className="text-[13px] font-bold mt-2 text-red-700">{pinError}</p>}
+          {pinError && <p className="text-[13px] font-bold mt-2 text-rose-700">{pinError}</p>}
           <button
             type="button"
             onClick={async () => {
@@ -462,7 +468,7 @@ export default function ProfileTab({
                 setPinError('Galat PIN');
               }
             }}
-            className="w-full mt-3 bg-black text-[var(--taxi)] font-black py-3 rounded-xl"
+            className="motion-btn w-full mt-3 bg-dual-tone font-black py-3 rounded-2xl"
           >
             Owner Dashboard Kholo
           </button>
@@ -470,49 +476,47 @@ export default function ProfileTab({
       )}
 
       {/* Passenger Profile Card */}
-      <section className="bg-black text-white rounded-[26px] p-5 text-center relative">
+      <section className="bg-dual-luxury rounded-[26px] p-5 text-center relative shadow-xl border border-white/10">
         <button
           type="button"
           onClick={() => setPinModalOpen((prev) => !prev)}
-          className="absolute top-3 right-3 bg-[var(--taxi)] text-black font-black text-[11px] px-2.5 py-2 rounded-xl flex items-center gap-1"
+          className="motion-btn absolute top-3.5 right-3.5 bg-dual-tone font-black text-[11px] px-3 py-2 rounded-xl flex items-center gap-1 shadow"
         >
           <Lock className="w-3.5 h-3.5" /> Owner
         </button>
-        <div className="w-20 h-20 mx-auto rounded-full bg-[var(--taxi)] text-black flex items-center justify-center font-black text-[30px] border-4 border-white">
+        <div className="w-20 h-20 mx-auto rounded-full bg-dual-tone flex items-center justify-center font-black text-[30px] border-2 border-white/80 shadow-lg">
           {(profile.name || 'P')[0].toUpperCase()}
         </div>
         <h1 className="font-display font-black text-[28px] mt-3">{profile.name}</h1>
-        <p className="inline-flex items-center gap-1 bg-green-500 text-white text-[12px] font-black px-3 py-1 rounded-full">
+        <p className="inline-flex items-center gap-1 bg-green-600 text-white text-[12px] font-black px-3 py-1 rounded-full">
           <ShieldCheck className="w-4 h-4" /> VERIFIED PASSENGER
         </p>
         <div className="flex justify-center gap-1 mt-3 items-center">
-          <Star className="w-5 h-5 fill-yellow-400 text-yellow-400" />
+          <Star className="w-5 h-5 fill-[var(--pink-glow)] text-[var(--pink-glow)]" />
           <b className="text-[20px]">4.9</b>
-          <span className="text-white/70 text-[13px]">
+          <span className="text-white/75 text-[13px]">
             / 5 • {completedCount} completed rides
           </span>
         </div>
-        <p className="text-white/70 text-[13px] mt-1">
-          Guest mode • No login zaroori nahi
-        </p>
+        <p className="text-white/70 text-[13px] mt-1">Guest mode • No login zaroori nahi</p>
       </section>
 
       <div className="grid grid-cols-2 gap-3 mt-4">
-        <div className="bg-[var(--card)] border rounded-2xl p-3 text-center">
-          <b className="block text-[20px]">{bookings.length}</b>
-          <span className="text-[12px]">Saved Rides</span>
+        <div className="luxury-card rounded-2xl p-3.5 text-center">
+          <b className="block text-[20px] text-[var(--crimson)]">{bookings.length}</b>
+          <span className="text-[12px] text-[var(--muted)]">Saved Rides</span>
         </div>
-        <div className="bg-[var(--card)] border rounded-2xl p-3 text-center">
-          <b className="block text-[20px]">{INDIAN_CITIES.length}+</b>
-          <span className="text-[12px]">All-India Sheher</span>
+        <div className="luxury-card rounded-2xl p-3.5 text-center">
+          <b className="block text-[20px] text-[var(--crimson)]">{INDIAN_CITIES.length}+</b>
+          <span className="text-[12px] text-[var(--muted)]">All-India Sheher</span>
         </div>
       </div>
 
       {/* Editable Preferences */}
-      <section className="bg-[var(--card)] border-2 border-black rounded-2xl p-4 mt-3">
+      <section className="luxury-card rounded-[24px] p-4 mt-3">
         <div className="flex items-center justify-between">
           <h2 className="font-bold flex gap-2 items-center">
-            <HeartHandshake className="w-5 h-5" /> Aapki pasand & Profile
+            <HeartHandshake className="w-5 h-5 text-[var(--crimson)]" /> Aapki pasand & Profile
           </h2>
           <button
             type="button"
@@ -520,7 +524,7 @@ export default function ProfileTab({
               setProfileDraft(profile);
               setEditingProfile((p) => !p);
             }}
-            className="text-[12px] font-bold bg-[var(--soft)] text-black border border-black px-2.5 py-1 rounded-lg flex items-center gap-1"
+            className="motion-btn text-[12px] font-bold bg-[var(--soft)] text-[var(--maroon)] border border-[var(--line)] px-2.5 py-1 rounded-lg flex items-center gap-1"
           >
             <Pencil className="w-3.5 h-3.5" /> {editingProfile ? 'Cancel' : 'Edit Profile'}
           </button>
@@ -539,32 +543,32 @@ export default function ProfileTab({
             </b>
           </p>
         ) : (
-          <div className="space-y-2 mt-3">
+          <div className="motion-drawer space-y-2 mt-3">
             <input
               value={profileDraft.name}
               onChange={(e) => setProfileDraft({ ...profileDraft, name: e.target.value })}
               placeholder="Aapka Naam"
-              className="w-full border-2 border-black rounded-xl px-3 py-2 bg-[var(--surface)]"
+              className="luxury-input w-full rounded-xl px-3 py-2"
             />
             <div className="grid grid-cols-2 gap-2">
               <input
                 value={profileDraft.mobile}
                 onChange={(e) => setProfileDraft({ ...profileDraft, mobile: e.target.value })}
                 placeholder="Mobile"
-                className="w-full border-2 border-black rounded-xl px-3 py-2 bg-[var(--surface)]"
+                className="luxury-input w-full rounded-xl px-3 py-2"
               />
               <input
                 value={profileDraft.emergency}
                 onChange={(e) => setProfileDraft({ ...profileDraft, emergency: e.target.value })}
                 placeholder="Emergency No."
-                className="w-full border-2 border-black rounded-xl px-3 py-2 bg-[var(--surface)]"
+                className="luxury-input w-full rounded-xl px-3 py-2"
               />
             </div>
             <div className="grid grid-cols-3 gap-2">
               <select
                 value={profileDraft.homeCity}
                 onChange={(e) => setProfileDraft({ ...profileDraft, homeCity: e.target.value })}
-                className="border-2 border-black rounded-xl px-2 py-2 bg-[var(--surface)] text-[12px] font-bold"
+                className="luxury-input rounded-xl px-2 py-2 text-[12px] font-bold"
               >
                 {INDIAN_CITIES.map((c) => (
                   <option key={c} value={c}>
@@ -575,7 +579,7 @@ export default function ProfileTab({
               <select
                 value={profileDraft.favFrom}
                 onChange={(e) => setProfileDraft({ ...profileDraft, favFrom: e.target.value })}
-                className="border-2 border-black rounded-xl px-2 py-2 bg-[var(--surface)] text-[12px] font-bold"
+                className="luxury-input rounded-xl px-2 py-2 text-[12px] font-bold"
               >
                 {INDIAN_CITIES.map((c) => (
                   <option key={c} value={c}>
@@ -586,7 +590,7 @@ export default function ProfileTab({
               <select
                 value={profileDraft.favTo}
                 onChange={(e) => setProfileDraft({ ...profileDraft, favTo: e.target.value })}
-                className="border-2 border-black rounded-xl px-2 py-2 bg-[var(--surface)] text-[12px] font-bold"
+                className="luxury-input rounded-xl px-2 py-2 text-[12px] font-bold"
               >
                 {INDIAN_CITIES.map((c) => (
                   <option key={c} value={c}>
@@ -598,7 +602,7 @@ export default function ProfileTab({
             <button
               type="button"
               onClick={handleSaveProfileForm}
-              className="w-full bg-black text-[var(--taxi)] font-black py-2.5 rounded-xl"
+              className="motion-btn w-full bg-dual-tone font-black py-2.5 rounded-xl"
             >
               Profile Save Karo
             </button>
@@ -609,21 +613,21 @@ export default function ProfileTab({
           <button
             type="button"
             onClick={() => onGoToTab('drivers')}
-            className="w-full border-2 border-black rounded-xl py-3 font-bold flex justify-between px-3"
+            className="motion-btn w-full border border-[var(--line)] bg-[var(--surface)] rounded-2xl py-3 font-bold flex justify-between px-3.5"
           >
-            Driver Jodo <ChevronRight className="w-5 h-5" />
+            Driver Jodo <ChevronRight className="w-5 h-5 text-[var(--crimson)]" />
           </button>
           <button
             type="button"
             onClick={() => onGoToTab('rides')}
-            className="w-full border-2 border-black rounded-xl py-3 font-bold flex justify-between px-3"
+            className="motion-btn w-full border border-[var(--line)] bg-[var(--surface)] rounded-2xl py-3 font-bold flex justify-between px-3.5"
           >
-            Meri Ride dekho <ChevronRight className="w-5 h-5" />
+            Meri Ride dekho <ChevronRight className="w-5 h-5 text-[var(--crimson)]" />
           </button>
           <button
             type="button"
             onClick={() => onGoToTab('search')}
-            className="w-full bg-[var(--taxi)] text-black border-2 border-black rounded-xl py-3 font-black flex justify-between px-3"
+            className="motion-btn w-full bg-dual-tone rounded-2xl py-3 font-black flex justify-between px-3.5 shadow-sm"
           >
             Nayi ride book karo <ChevronRight className="w-5 h-5" />
           </button>
@@ -631,12 +635,12 @@ export default function ProfileTab({
       </section>
 
       {/* Cloud Sync & Supabase Settings */}
-      <section className="bg-[var(--card)] border-2 border-black rounded-2xl p-4 mt-3">
+      <section className="luxury-card rounded-[24px] p-4 mt-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-bold flex gap-2 items-center">
-            <Cloud className="w-5 h-5" /> Cloud & Realtime Sync
+            <Cloud className="w-5 h-5 text-[var(--crimson)]" /> Cloud & Realtime Sync
           </h2>
-          <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-black text-[var(--taxi)]">
+          <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-dual-tone">
             {syncMode === 'supabase'
               ? 'SUPABASE LIVE'
               : syncMode === 'realtime-ws'
@@ -652,19 +656,19 @@ export default function ProfileTab({
             value={syncCfg.supabaseUrl}
             onChange={(e) => setSyncCfg({ ...syncCfg, supabaseUrl: e.target.value })}
             placeholder="Supabase URL (https://xxx.supabase.co)"
-            className="w-full border border-black rounded-xl px-3 py-2 bg-[var(--surface)] text-[12px]"
+            className="luxury-input w-full rounded-xl px-3 py-2 text-[12px]"
           />
           <input
             value={syncCfg.supabaseAnonKey}
             onChange={(e) => setSyncCfg({ ...syncCfg, supabaseAnonKey: e.target.value })}
             placeholder="Supabase Anon Key"
-            className="w-full border border-black rounded-xl px-3 py-2 bg-[var(--surface)] text-[12px]"
+            className="luxury-input w-full rounded-xl px-3 py-2 text-[12px]"
           />
           <input
             value={syncCfg.apiUrl}
             onChange={(e) => setSyncCfg({ ...syncCfg, apiUrl: e.target.value })}
             placeholder="Realtime Backend URL (optional, e.g. http://192.168.1.5:4000)"
-            className="w-full border border-black rounded-xl px-3 py-2 bg-[var(--surface)] text-[12px]"
+            className="luxury-input w-full rounded-xl px-3 py-2 text-[12px]"
           />
           <button
             type="button"
@@ -674,7 +678,7 @@ export default function ProfileTab({
               setSyncSavedMsg('Sync settings saved — reconnecting…');
               setTimeout(() => setSyncSavedMsg(''), 3000);
             }}
-            className="w-full bg-black text-[var(--taxi)] font-black py-2 rounded-xl text-[12px]"
+            className="motion-btn w-full bg-dual-tone font-black py-2.5 rounded-xl text-[12px]"
           >
             Save & Reconnect Sync
           </button>
@@ -685,11 +689,11 @@ export default function ProfileTab({
       </section>
 
       {/* Reset Demo Data */}
-      <div className="bg-[var(--soft)] text-black rounded-2xl p-4 mt-3 text-[13px]">
+      <div className="bg-[var(--soft)] text-[var(--ink)] border border-[var(--line)] rounded-2xl p-4 mt-3 text-[13px]">
         <div className="flex items-center justify-between gap-2">
           <div>
             <b>Help chahiye?</b>
-            <p className="text-[12px]">
+            <p className="text-[12px] text-[var(--muted)]">
               Booking me dikkat ho to driver ko call karo ya Meri Ride se SOS use karo.
             </p>
           </div>
@@ -697,7 +701,7 @@ export default function ProfileTab({
             <button
               type="button"
               onClick={() => setConfirmReset(true)}
-              className="shrink-0 border-2 border-black bg-white px-2.5 py-2 rounded-xl font-bold text-[11px] flex items-center gap-1"
+              className="motion-btn shrink-0 border border-[var(--line)] bg-[var(--card)] px-2.5 py-2 rounded-xl font-bold text-[11px] flex items-center gap-1"
             >
               <RotateCcw className="w-3.5 h-3.5" /> Reset Data
             </button>
@@ -708,7 +712,7 @@ export default function ProfileTab({
                 onResetAllData();
                 setConfirmReset(false);
               }}
-              className="shrink-0 bg-[#D92D20] text-white px-2.5 py-2 rounded-xl font-bold text-[11px]"
+              className="motion-btn shrink-0 bg-[#BE123C] text-white px-2.5 py-2 rounded-xl font-bold text-[11px]"
             >
               Confirm Reset
             </button>

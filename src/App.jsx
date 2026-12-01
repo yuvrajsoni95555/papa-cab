@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Bell,
   Car,
@@ -34,10 +34,38 @@ import {
   syncVerifyOwnerPin,
 } from './services/realtimeClient';
 import SearchTab from './components/SearchTab';
-import MapTab from './components/MapTab';
-import DriversTab from './components/DriversTab';
-import RidesTab from './components/RidesTab';
-import ProfileTab from './components/ProfileTab';
+
+const MapTab = lazy(() => import('./components/MapTab'));
+const DriversTab = lazy(() => import('./components/DriversTab'));
+const RidesTab = lazy(() => import('./components/RidesTab'));
+const ProfileTab = lazy(() => import('./components/ProfileTab'));
+
+class AppErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="p-6 text-center">
+          <p className="font-bold text-[15px]">Kuch technical error aa gaya.</p>
+          <button
+            type="button"
+            onClick={() => this.setState({ hasError: false })}
+            className="mt-3 bg-dual-tone px-4 py-2 rounded-xl font-bold text-[13px]"
+          >
+            Dobara Load Karo
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function App() {
   const [initialData] = useState(() => db.initDatabase());
@@ -59,12 +87,10 @@ export default function App() {
   const [liveToast, setLiveToast] = useState(null);
   const [notifOpen, setNotifOpen] = useState(false);
 
-  // GPS state
   const [userCoords, setUserCoords] = useState(null);
   const [gpsBusy, setGpsBusy] = useState(false);
   const [gpsNotice, setGpsNotice] = useState('');
 
-  // Search state (Pan-India)
   const [fromCity, setFromCity] = useState(initialData.profile.favFrom || 'Delhi');
   const [toCity, setToCity] = useState(initialData.profile.favTo || 'Jaipur');
   const [travelDate, setTravelDate] = useState(todayISO());
@@ -74,7 +100,6 @@ export default function App() {
   const [carFilter, setCarFilter] = useState('Sabhi');
   const [selectedDriver, setSelectedDriver] = useState(initialData.drivers[0] || null);
 
-  // Booking form state
   const [passengerForm, setPassengerForm] = useState({
     name: initialData.profile.name || 'Vimal Soni',
     mobile: initialData.profile.mobile || '',
@@ -85,7 +110,6 @@ export default function App() {
   const [bookingMsg, setBookingMsg] = useState('');
   const [latestBooking, setLatestBooking] = useState(null);
 
-  // Drivers tab form state
   const [cityFilter, setCityFilter] = useState('Sabhi');
   const [driverForm, setDriverForm] = useState({
     name: '',
@@ -101,7 +125,6 @@ export default function App() {
   const [driverMsg, setDriverMsg] = useState('');
   const [savedDriverCard, setSavedDriverCard] = useState(null);
 
-  // Map & Live Tracking state
   const [selectedMapIdx, setSelectedMapIdx] = useState(0);
   const [mapStatusMsg, setMapStatusMsg] = useState('');
   const [routeFrom, setRouteFrom] = useState(initialData.profile.favFrom || 'Delhi');
@@ -149,7 +172,6 @@ export default function App() {
     if (Array.isArray(nextState.notifications)) setNotifications(nextState.notifications);
   }, []);
 
-  // Connect to Supabase / WebSocket real-time backend
   useEffect(() => {
     let cleanup = () => {};
     let active = true;
@@ -173,7 +195,6 @@ export default function App() {
     };
   }, [syncEpoch, applyServerState, pushLocalNotification]);
 
-  // Cross-tab fallback sync in local mode
   useEffect(() => {
     const onStorage = () => {
       if (syncMode === 'local') {
@@ -200,7 +221,7 @@ export default function App() {
     pendingScrollIdRef.current = null;
     const timer = window.setTimeout(() => {
       document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 80);
+    }, 100);
     return () => window.clearTimeout(timer);
   }, [activeTab]);
 
@@ -451,18 +472,18 @@ export default function App() {
     syncMode === 'supabase' ? 'SUPA LIVE' : syncMode === 'realtime-ws' ? 'LIVE SYNC' : 'LOCAL';
 
   return (
-    <div className="min-h-screen bg-[#0f0e08]">
-      <div className="mx-auto max-w-[520px] min-h-[100dvh] bg-[var(--surface)] text-[var(--ink)] relative overflow-x-clip pb-24 shadow-2xl">
-        {/* Sticky Header */}
-        <header className="sticky top-0 z-30 bg-[var(--taxi)] text-black border-b-4 border-black">
-          <div className="px-4 pt-3 pb-3 flex items-start justify-between gap-2">
+    <div className="min-h-screen bg-[#0d0509]">
+      <div className="mx-auto max-w-[520px] min-h-[100dvh] bg-[var(--surface)] text-[var(--ink)] relative overflow-x-clip pb-28 shadow-2xl">
+        {/* Dual-Tone Maroon Red + Dark Pink Luxury Header */}
+        <header className="sticky top-0 z-30 motion-gradient-flow text-white shadow-lg">
+          <div className="px-4 pt-3.5 pb-3 flex items-start justify-between gap-2">
             <div>
               <div className="font-display font-black text-[28px] leading-[0.9] tracking-tight flex items-center gap-2">
-                <Car className="w-8 h-8" strokeWidth={2.6} /> CALL TAXI
+                <Car className="w-8 h-8" strokeWidth={2.5} /> CALL TAXI
               </div>
-              <p className="text-[12px] font-bold mt-1">{t.sub}</p>
-              <p className="text-[11px] font-medium mt-1 flex items-center gap-1.5">
-                <span className="bg-black text-[var(--taxi)] px-2 py-0.5 rounded-full text-[10px] font-black">
+              <p className="text-[12px] font-semibold mt-1 text-white/90">{t.sub}</p>
+              <p className="text-[11px] font-medium mt-1 flex items-center gap-1.5 text-white/85">
+                <span className="bg-black/35 backdrop-blur-sm text-white px-2.5 py-0.5 rounded-full text-[10px] font-black border border-white/20">
                   {syncBadgeLabel}
                 </span>
                 All-India • Real-time
@@ -473,17 +494,17 @@ export default function App() {
                 type="button"
                 onClick={() => setNotifOpen((p) => !p)}
                 aria-label="Notifications"
-                className="relative bg-black text-white rounded-xl p-2.5"
+                className="motion-btn relative bg-black/35 backdrop-blur-sm text-white rounded-xl p-2.5 border border-white/15"
               >
-                <Bell className="w-4 h-4 text-[var(--taxi)]" />
+                <Bell className="w-4 h-4 text-[var(--pink-glow)]" />
                 {notifications.length > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-[#D92D20] text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center">
+                  <span className="absolute -top-1 -right-1 bg-[#E11D48] text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center shadow">
                     {Math.min(9, notifications.length)}
                   </span>
                 )}
               </button>
-              <label className="bg-black text-white rounded-xl px-2 py-1.5">
-                <span className="flex items-center gap-1 text-[10px] font-bold">
+              <label className="bg-black/35 backdrop-blur-sm text-white rounded-xl px-2 py-1.5 border border-white/15">
+                <span className="flex items-center gap-1 text-[10px] font-bold text-white/80">
                   <Languages className="w-3.5 h-3.5" /> BHASHA
                 </span>
                 <select
@@ -497,7 +518,7 @@ export default function App() {
                       // ignore storage quota errors
                     }
                   }}
-                  className="bg-black text-white text-[12px] font-bold w-[92px] mt-0.5"
+                  className="bg-transparent text-white text-[12px] font-bold w-[92px] mt-0.5 [&>option]:text-black"
                 >
                   {LANGUAGES.map((lang) => (
                     <option key={lang} value={lang}>
@@ -508,16 +529,16 @@ export default function App() {
               </label>
             </div>
           </div>
-          <div className="bg-black text-[var(--taxi)] text-center text-[11px] font-bold py-1.5 tracking-wide px-2">
+          <div className="bg-black/35 backdrop-blur-sm text-white/95 text-center text-[10.5px] font-bold py-1.5 tracking-wider px-2 border-t border-white/10">
             ALL INDIA • {INDIAN_CITIES.length}+ SHEHER • SHARED + PRIVATE • FINAL PRICE
           </div>
         </header>
 
         {/* Live Push Toast */}
         {liveToast && (
-          <div className="mx-4 mt-3 bg-black text-white border-2 border-[var(--taxi)] rounded-2xl p-3 flex items-start justify-between gap-2 shadow-lg">
+          <div className="motion-drawer mx-4 mt-3 bg-dual-luxury rounded-2xl p-3 flex items-start justify-between gap-2 shadow-xl border border-white/15">
             <div className="text-[12px]">
-              <b className="text-[var(--taxi)] block">{liveToast.title}</b>
+              <b className="text-[var(--pink-glow)] block">{liveToast.title}</b>
               <span>{liveToast.body}</span>
             </div>
             <button
@@ -533,15 +554,15 @@ export default function App() {
 
         {/* Notification Drawer */}
         {notifOpen && (
-          <section className="mx-4 mt-3 bg-[var(--card)] border-2 border-black rounded-2xl p-3 shadow-lg">
+          <section className="motion-drawer mx-4 mt-3 luxury-card rounded-2xl p-3.5 shadow-xl">
             <div className="flex items-center justify-between">
               <b className="text-[14px] flex items-center gap-1.5">
-                <Bell className="w-4 h-4" /> Live Notifications ({notifications.length})
+                <Bell className="w-4 h-4 text-[var(--crimson)]" /> Live Notifications ({notifications.length})
               </b>
               <button
                 type="button"
                 onClick={() => setNotifOpen(false)}
-                className="border border-black rounded-lg p-1"
+                className="border border-[var(--line)] rounded-lg p-1"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -551,8 +572,8 @@ export default function App() {
             ) : (
               <div className="space-y-2 mt-2 max-h-52 overflow-y-auto">
                 {notifications.map((n) => (
-                  <div key={n.id} className="bg-[var(--soft)] text-black rounded-xl p-2 text-[12px]">
-                    <b className="block">{n.title}</b>
+                  <div key={n.id} className="bg-[var(--soft)] text-[var(--ink)] rounded-xl p-2.5 text-[12px]">
+                    <b className="block text-[var(--maroon)]">{n.title}</b>
                     <span>{n.body}</span>
                   </div>
                 ))}
@@ -561,160 +582,170 @@ export default function App() {
           </section>
         )}
 
-        {/* Tabs */}
-        {activeTab === 'search' && (
-          <SearchTab
-            t={t}
-            fromCity={fromCity}
-            setFromCity={setFromCity}
-            toCity={toCity}
-            setToCity={setToCity}
-            travelDate={travelDate}
-            setTravelDate={setTravelDate}
-            passengers={passengers}
-            setPassengers={setPassengers}
-            rideMode={rideMode}
-            setRideMode={setRideMode}
-            carTypeId={carTypeId}
-            onSelectCarType={handleSelectCarType}
-            carFilter={carFilter}
-            setCarFilter={setCarFilter}
-            drivers={drivers}
-            selectedDriver={selectedDriver}
-            onSelectDriver={setSelectedDriver}
-            onSwapCities={() => {
-              setFromCity(toCity);
-              setToCity(fromCity);
-            }}
-            onViewOnMap={handleViewOnMap}
-            passengerForm={passengerForm}
-            setPassengerForm={setPassengerForm}
-            onCreateBooking={handleCreateBooking}
-            bookingBusy={bookingBusy}
-            bookingMsg={bookingMsg}
-            latestBooking={latestBooking}
-            onGoToTab={(tab) => {
-              setActiveTab(tab);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onTrackBooking={handleTrackBooking}
-            onDetectGps={handleDetectGps}
-            gpsBusy={gpsBusy}
-            gpsNotice={gpsNotice}
-          />
-        )}
-
-        {activeTab === 'map' && (
-          <MapTab
-            t={t}
-            drivers={drivers}
-            selectedMapIdx={selectedMapIdx}
-            setSelectedMapIdx={setSelectedMapIdx}
-            mapStatusMsg={mapStatusMsg}
-            setMapStatusMsg={setMapStatusMsg}
-            routeFrom={routeFrom}
-            setRouteFrom={setRouteFrom}
-            routeTo={routeTo}
-            setRouteTo={setRouteTo}
-            showRoute={showRoute}
-            setShowRoute={setShowRoute}
-            activeTrackingBooking={activeTrackingBooking}
-            trackingProgress={trackingProgress}
-            trackingPaused={trackingPaused}
-            setTrackingPaused={setTrackingPaused}
-            onResetTracking={() => setTrackingProgress(8)}
-            onCompleteTrackedRide={(id) => {
-              handleUpdateBookingStatus(id, 'Completed');
-              setMapStatusMsg('Ride Complete mark ho gayi! Seats wapas khali ho gayi.');
-            }}
-            onSwapMapRoute={() => {
-              setRouteFrom(routeTo);
-              setRouteTo(routeFrom);
-              setShowRoute(false);
-            }}
-            onBookRouteInSearch={(f, to) => {
-              setFromCity(f);
-              setToCity(to);
-              pendingScrollIdRef.current = 'search-results';
-              setActiveTab('search');
-            }}
-            onBookDriverFromMap={(drv) => handleBookFromDrivers(drv, 'shared')}
-            sosOpen={sosOpen}
-            setSosOpen={handleToggleSos}
-            onGoToRides={() => {
-              setActiveTab('rides');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            userCoords={userCoords}
-            onDetectGps={handleDetectGps}
-            gpsBusy={gpsBusy}
-          />
-        )}
-
-        {activeTab === 'drivers' && (
-          <DriversTab
-            t={t}
-            drivers={drivers}
-            cityFilter={cityFilter}
-            setCityFilter={setCityFilter}
-            onBookDriver={handleBookFromDrivers}
-            onViewOnMap={handleViewOnMap}
-            driverForm={driverForm}
-            setDriverForm={setDriverForm}
-            onCreateDriver={handleCreateDriver}
-            driverBusy={driverBusy}
-            driverMsg={driverMsg}
-            savedDriverCard={savedDriverCard}
-          />
-        )}
-
-        {activeTab === 'rides' && (
-          <RidesTab
-            t={t}
-            bookings={bookings}
-            emergencyPhone={profile.emergency}
-            sosOpen={sosOpen}
-            setSosOpen={handleToggleSos}
-            onGoToSearch={() => {
-              setActiveTab('search');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onTrackBooking={handleTrackBooking}
-            onUpdateBookingStatus={handleUpdateBookingStatus}
-            onRateBooking={handleRateBooking}
-          />
-        )}
-
-        {activeTab === 'profile' && (
-          <ProfileTab
-            language={language}
-            profile={profile}
-            onSaveProfile={handleSaveProfile}
-            drivers={drivers}
-            bookings={bookings}
-            onGoToTab={(tab) => {
-              setActiveTab(tab);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            onToggleVerifyDriver={(id, pin) =>
-              handleOwnerAction('verify', {
-                id,
-                pin,
-                driver: drivers.find((d) => d.id === id),
-              })
+        {/* Tabs wrapped in ErrorBoundary + Suspense */}
+        <AppErrorBoundary>
+          <Suspense
+            fallback={
+              <div className="p-6 text-center text-[13px] font-bold text-[var(--muted)]">
+                Loading…
+              </div>
             }
-            onUpdateDriver={(id, patch, pin) => handleOwnerAction('update', { id, patch, pin })}
-            onDeleteDriver={(id, pin) => handleOwnerAction('delete', { id, pin })}
-            onUpdateBookingStatus={handleUpdateBookingStatus}
-            onResetAllData={handleResetAll}
-            syncMode={syncMode}
-            onVerifyOwnerPin={(pin) => syncVerifyOwnerPin(syncMode, pin)}
-            onReconnectSync={() => setSyncEpoch((e) => e + 1)}
-          />
-        )}
+          >
+            {activeTab === 'search' && (
+              <SearchTab
+                t={t}
+                fromCity={fromCity}
+                setFromCity={setFromCity}
+                toCity={toCity}
+                setToCity={setToCity}
+                travelDate={travelDate}
+                setTravelDate={setTravelDate}
+                passengers={passengers}
+                setPassengers={setPassengers}
+                rideMode={rideMode}
+                setRideMode={setRideMode}
+                carTypeId={carTypeId}
+                onSelectCarType={handleSelectCarType}
+                carFilter={carFilter}
+                setCarFilter={setCarFilter}
+                drivers={drivers}
+                selectedDriver={selectedDriver}
+                onSelectDriver={setSelectedDriver}
+                onSwapCities={() => {
+                  setFromCity(toCity);
+                  setToCity(fromCity);
+                }}
+                onViewOnMap={handleViewOnMap}
+                passengerForm={passengerForm}
+                setPassengerForm={setPassengerForm}
+                onCreateBooking={handleCreateBooking}
+                bookingBusy={bookingBusy}
+                bookingMsg={bookingMsg}
+                latestBooking={latestBooking}
+                onGoToTab={(tab) => {
+                  setActiveTab(tab);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                onTrackBooking={handleTrackBooking}
+                onDetectGps={handleDetectGps}
+                gpsBusy={gpsBusy}
+                gpsNotice={gpsNotice}
+              />
+            )}
 
-        {/* Bottom Navigation */}
-        <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[520px] bg-black text-white border-t-4 border-[var(--taxi)] z-40">
+            {activeTab === 'map' && (
+              <MapTab
+                t={t}
+                drivers={drivers}
+                selectedMapIdx={selectedMapIdx}
+                setSelectedMapIdx={setSelectedMapIdx}
+                mapStatusMsg={mapStatusMsg}
+                setMapStatusMsg={setMapStatusMsg}
+                routeFrom={routeFrom}
+                setRouteFrom={setRouteFrom}
+                routeTo={routeTo}
+                setRouteTo={setRouteTo}
+                showRoute={showRoute}
+                setShowRoute={setShowRoute}
+                activeTrackingBooking={activeTrackingBooking}
+                trackingProgress={trackingProgress}
+                trackingPaused={trackingPaused}
+                setTrackingPaused={setTrackingPaused}
+                onResetTracking={() => setTrackingProgress(8)}
+                onCompleteTrackedRide={(id) => {
+                  handleUpdateBookingStatus(id, 'Completed');
+                  setMapStatusMsg('Ride Complete mark ho gayi! Seats wapas khali ho gayi.');
+                }}
+                onSwapMapRoute={() => {
+                  setRouteFrom(routeTo);
+                  setRouteTo(routeFrom);
+                  setShowRoute(false);
+                }}
+                onBookRouteInSearch={(f, to) => {
+                  setFromCity(f);
+                  setToCity(to);
+                  pendingScrollIdRef.current = 'search-results';
+                  setActiveTab('search');
+                }}
+                onBookDriverFromMap={(drv) => handleBookFromDrivers(drv, 'shared')}
+                sosOpen={sosOpen}
+                setSosOpen={handleToggleSos}
+                onGoToRides={() => {
+                  setActiveTab('rides');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                userCoords={userCoords}
+                onDetectGps={handleDetectGps}
+                gpsBusy={gpsBusy}
+              />
+            )}
+
+            {activeTab === 'drivers' && (
+              <DriversTab
+                t={t}
+                drivers={drivers}
+                cityFilter={cityFilter}
+                setCityFilter={setCityFilter}
+                onBookDriver={handleBookFromDrivers}
+                onViewOnMap={handleViewOnMap}
+                driverForm={driverForm}
+                setDriverForm={setDriverForm}
+                onCreateDriver={handleCreateDriver}
+                driverBusy={driverBusy}
+                driverMsg={driverMsg}
+                savedDriverCard={savedDriverCard}
+              />
+            )}
+
+            {activeTab === 'rides' && (
+              <RidesTab
+                t={t}
+                bookings={bookings}
+                emergencyPhone={profile.emergency}
+                sosOpen={sosOpen}
+                setSosOpen={handleToggleSos}
+                onGoToSearch={() => {
+                  setActiveTab('search');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                onTrackBooking={handleTrackBooking}
+                onUpdateBookingStatus={handleUpdateBookingStatus}
+                onRateBooking={handleRateBooking}
+              />
+            )}
+
+            {activeTab === 'profile' && (
+              <ProfileTab
+                language={language}
+                profile={profile}
+                onSaveProfile={handleSaveProfile}
+                drivers={drivers}
+                bookings={bookings}
+                onGoToTab={(tab) => {
+                  setActiveTab(tab);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                onToggleVerifyDriver={(id, pin) =>
+                  handleOwnerAction('verify', {
+                    id,
+                    pin,
+                    driver: drivers.find((d) => d.id === id),
+                  })
+                }
+                onUpdateDriver={(id, patch, pin) => handleOwnerAction('update', { id, patch, pin })}
+                onDeleteDriver={(id, pin) => handleOwnerAction('delete', { id, pin })}
+                onUpdateBookingStatus={handleUpdateBookingStatus}
+                onResetAllData={handleResetAll}
+                syncMode={syncMode}
+                onVerifyOwnerPin={(pin) => syncVerifyOwnerPin(syncMode, pin)}
+                onReconnectSync={() => setSyncEpoch((e) => e + 1)}
+              />
+            )}
+          </Suspense>
+        </AppErrorBoundary>
+
+        {/* Bottom Luxury Navigation */}
+        <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[520px] bg-[#16070E]/95 backdrop-blur-md text-white border-t border-white/10 z-40 shadow-[0_-10px_30px_rgba(0,0,0,0.35)]">
           <div className="grid grid-cols-5">
             {[
               { id: 'search', label: t.search, icon: Search },
@@ -733,18 +764,18 @@ export default function App() {
                     setActiveTab(item.id);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className={`py-2.5 flex flex-col items-center gap-0.5 text-[10px] font-bold ${
-                    isActive ? 'text-[var(--taxi)]' : 'text-white/70'
+                  className={`motion-btn py-2.5 flex flex-col items-center gap-0.5 text-[10px] font-bold ${
+                    isActive ? 'text-[var(--pink-glow)]' : 'text-white/65'
                   }`}
                 >
                   <Icon className="w-5 h-5" />
                   <span>{item.label}</span>
-                  {isActive && <span className="w-6 h-1 bg-[var(--taxi)] rounded-full" />}
+                  {isActive && <span className="w-6 h-1 bg-dual-tone rounded-full" />}
                 </button>
               );
             })}
           </div>
-          <div className="bg-[var(--taxi)] text-black text-center text-[10px] font-bold py-1 flex items-center justify-center gap-1">
+          <div className="bg-dual-tone text-center text-[10px] font-bold py-1 flex items-center justify-center gap-1">
             <Clock3 className="w-3 h-3" /> CALL TAXI • EK CALL PE TAXI • POORE INDIA ME
           </div>
         </nav>

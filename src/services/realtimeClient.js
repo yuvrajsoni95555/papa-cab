@@ -1,19 +1,14 @@
 import * as localDb from './storageDb.js';
-import {
-  fetchSupabaseState,
-  getSupabaseClient,
-  getSupabaseConfig,
-  subscribeSupabaseRealtime,
-  supabaseCreateBooking,
-  supabaseCreateDriver,
-  supabaseDeleteDriver,
-  supabaseRateBooking,
-  supabaseSaveProfile,
-  supabaseUpdateBookingStatus,
-  supabaseUpdateDriver,
-} from './supabaseClient.js';
 
 const SYNC_KEY = 'papacab_sync_config_v1';
+
+let supabaseModPromise = null;
+function loadSupabaseMod() {
+  if (!supabaseModPromise) {
+    supabaseModPromise = import('./supabaseClient.js');
+  }
+  return supabaseModPromise;
+}
 
 export function getSyncConfig() {
   try {
@@ -37,7 +32,6 @@ export function saveSyncConfig(next) {
 function getApiBase() {
   const { apiUrl } = getSyncConfig();
   if (apiUrl) return apiUrl.replace(/\/$/, '');
-  // Inside Vite dev server (localhost/127.0.0.1:5173), relative /api proxies to port 4000
   if (typeof window !== 'undefined' && window.location.protocol.startsWith('http')) {
     return '';
   }
@@ -80,31 +74,33 @@ async function apiFetch(path, options = {}) {
 }
 
 export async function bootstrapSync({ onState, onNotification, onModeChange }) {
-  // 1. Try Supabase if configured
-  const sbCfg = getSupabaseConfig();
-  if (sbCfg.url && sbCfg.anonKey && getSupabaseClient()) {
+  // 1. Lazy-load Supabase only if configured
+  const cfg = getSyncConfig();
+  if (cfg.supabaseUrl && cfg.supabaseAnonKey) {
     try {
-      const sbState = await fetchSupabaseState();
-      if (sbState) {
-        onModeChange('supabase');
-        onState(sbState);
-        const unsub = subscribeSupabaseRealtime(async (newNote) => {
-          try {
-            const refreshed = await fetchSupabaseState();
-            if (refreshed) onState(refreshed);
-            if (newNote) onNotification(newNote);
-          } catch {
-            // ignore transient refresh failure
-          }
-        });
-        return unsub;
+      const sbMod = await loadSupabaseMod();
+      if (sbMod.getSupabaseClient()) {
+        const sbState = await sbMod.fetchSupabaseState();
+        if (sbState) {
+          onModeChange('supabase');
+          onState(sbState);
+          return sbMod.subscribeSupabaseRealtime(async (newNote) => {
+            try {
+              const refreshed = await sbMod.fetchSupabaseState();
+              if (refreshed) onState(refreshed);
+              if (newNote) onNotification(newNote);
+            } catch {
+              // ignore transient refresh failure
+            }
+          });
+        }
       }
     } catch {
       // fall through to Node WS backend
     }
   }
 
-  // 2. Try Node + WebSocket Realtime Backend
+  // 2. Connect to Node + WebSocket Realtime Backend with exponential backoff reconnect
   try {
     const state = await apiFetch('/api/state');
     onModeChange('realtime-ws');
@@ -112,29 +108,47 @@ export async function bootstrapSync({ onState, onNotification, onModeChange }) {
 
     let ws = null;
     let closed = false;
-    try {
-      ws = new WebSocket(getWsUrl());
-      ws.onmessage = (evt) => {
-        try {
-          const msg = JSON.parse(evt.data);
-          if (msg.event === 'state:sync' && msg.payload) {
-            onState(msg.payload);
-          } else if ((msg.event === 'notification:push' || msg.event === 'sos:alert') && msg.payload) {
-            onNotification(msg.payload);
+    let retryTimer = null;
+    let retryDelay = 2000;
+
+    const connectWs = () => {
+      if (closed) return;
+      try {
+        ws = new WebSocket(getWsUrl());
+        ws.onopen = () => {
+          retryDelay = 2000;
+          onModeChange('realtime-ws');
+        };
+        ws.onmessage = (evt) => {
+          try {
+            const msg = JSON.parse(evt.data);
+            if (msg.event === 'state:sync' && msg.payload) {
+              onState(msg.payload);
+            } else if ((msg.event === 'notification:push' || msg.event === 'sos:alert') && msg.payload) {
+              onNotification(msg.payload);
+            }
+          } catch {
+            // ignore malformed ws frame
           }
-        } catch {
-          // ignore malformed ws frame
-        }
-      };
-      ws.onclose = () => {
-        if (!closed) onModeChange('local');
-      };
-    } catch {
-      // WS optional
-    }
+        };
+        ws.onclose = () => {
+          if (closed) return;
+          onModeChange('local');
+          retryTimer = window.setTimeout(() => {
+            retryDelay = Math.min(15000, retryDelay * 2);
+            connectWs();
+          }, retryDelay);
+        };
+      } catch {
+        // WS optional
+      }
+    };
+
+    connectWs();
 
     return () => {
       closed = true;
+      if (retryTimer) window.clearTimeout(retryTimer);
       try {
         ws?.close();
       } catch {
@@ -149,9 +163,10 @@ export async function bootstrapSync({ onState, onNotification, onModeChange }) {
 
 export async function syncCreateDriver(mode, driverForm) {
   if (mode === 'supabase') {
+    const sbMod = await loadSupabaseMod();
     const res = localDb.createDriver(driverForm);
-    await supabaseCreateDriver(res.driver);
-    const sbState = await fetchSupabaseState();
+    await sbMod.supabaseCreateDriver(res.driver);
+    const sbState = await sbMod.fetchSupabaseState();
     return { driver: res.driver, state: sbState };
   }
   if (mode === 'realtime-ws') {
@@ -166,10 +181,11 @@ export async function syncCreateDriver(mode, driverForm) {
 
 export async function syncCreateBooking(mode, payload) {
   if (mode === 'supabase') {
+    const sbMod = await loadSupabaseMod();
     const res = localDb.createBooking(payload);
     const nextSeats = res.drivers.find((d) => d.id === payload.driver.id)?.seatsLeft;
-    await supabaseCreateBooking(res.booking, nextSeats);
-    const sbState = await fetchSupabaseState();
+    await sbMod.supabaseCreateBooking(res.booking, nextSeats);
+    const sbState = await sbMod.fetchSupabaseState();
     return { booking: res.booking, state: sbState };
   }
   if (mode === 'realtime-ws') {
@@ -187,6 +203,7 @@ export async function syncCreateBooking(mode, payload) {
 
 export async function syncUpdateBookingStatus(mode, booking, status, drivers) {
   if (mode === 'supabase') {
+    const sbMod = await loadSupabaseMod();
     const wasActive = booking.status === 'Confirmed' || booking.status === 'On Trip';
     const willRelease = status === 'Completed' || status === 'Cancelled';
     let nextSeats;
@@ -194,8 +211,8 @@ export async function syncUpdateBookingStatus(mode, booking, status, drivers) {
       const drv = drivers.find((d) => d.id === booking.driverId);
       if (drv) nextSeats = Math.min(drv.totalSeats, drv.seatsLeft + (Number(booking.passengers) || 1));
     }
-    await supabaseUpdateBookingStatus(booking.id, status, booking.driverId, nextSeats);
-    const sbState = await fetchSupabaseState();
+    await sbMod.supabaseUpdateBookingStatus(booking.id, status, booking.driverId, nextSeats);
+    const sbState = await sbMod.fetchSupabaseState();
     return { state: sbState };
   }
   if (mode === 'realtime-ws') {
@@ -210,6 +227,7 @@ export async function syncUpdateBookingStatus(mode, booking, status, drivers) {
 
 export async function syncRateBooking(mode, booking, stars, drivers) {
   if (mode === 'supabase') {
+    const sbMod = await loadSupabaseMod();
     const drv = drivers.find((d) => d.id === booking.driverId);
     let nextRating = drv?.rating || 4.8;
     let nextCount = drv?.ratingCount || 1;
@@ -217,8 +235,8 @@ export async function syncRateBooking(mode, booking, stars, drivers) {
       nextCount = (drv.ratingCount || 1) + 1;
       nextRating = Math.round(((drv.rating * (drv.ratingCount || 1) + stars) / nextCount) * 10) / 10;
     }
-    await supabaseRateBooking(booking.id, stars, booking.driverId, nextRating, nextCount);
-    const sbState = await fetchSupabaseState();
+    await sbMod.supabaseRateBooking(booking.id, stars, booking.driverId, nextRating, nextCount);
+    const sbState = await sbMod.fetchSupabaseState();
     return { state: sbState };
   }
   if (mode === 'realtime-ws') {
@@ -233,10 +251,11 @@ export async function syncRateBooking(mode, booking, stars, drivers) {
 
 export async function syncOwnerAction(mode, action, { id, patch, pin, driver }) {
   if (mode === 'supabase') {
-    if (action === 'verify') await supabaseUpdateDriver(id, { verified: !driver.verified });
-    else if (action === 'update') await supabaseUpdateDriver(id, patch);
-    else if (action === 'delete') await supabaseDeleteDriver(id);
-    const sbState = await fetchSupabaseState();
+    const sbMod = await loadSupabaseMod();
+    if (action === 'verify') await sbMod.supabaseUpdateDriver(id, { verified: !driver.verified });
+    else if (action === 'update') await sbMod.supabaseUpdateDriver(id, patch);
+    else if (action === 'delete') await sbMod.supabaseDeleteDriver(id);
+    const sbState = await sbMod.fetchSupabaseState();
     return { state: sbState };
   }
   if (mode === 'realtime-ws') {
@@ -270,7 +289,8 @@ export async function syncOwnerAction(mode, action, { id, patch, pin, driver }) 
 export async function syncSaveProfile(mode, profile) {
   localDb.saveProfile(profile);
   if (mode === 'supabase') {
-    await supabaseSaveProfile(profile);
+    const sbMod = await loadSupabaseMod();
+    await sbMod.supabaseSaveProfile(profile);
     return { profile };
   }
   if (mode === 'realtime-ws') {

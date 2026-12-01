@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  ArrowRightLeft,
   CalendarDays,
   Car,
   CheckCircle2,
@@ -11,10 +12,10 @@ import {
   Navigation,
   Phone,
   Search,
+  Share2,
   Sparkles,
   Star,
   Users,
-  ArrowRightLeft,
 } from 'lucide-react';
 import {
   CAR_TYPES,
@@ -67,25 +68,27 @@ export default function SearchTab({
   const [copiedTicket, setCopiedTicket] = useState(false);
   const [autoAllocReason, setAutoAllocReason] = useState('');
 
-  const routeInfo = estimateRoute(fromCity, toCity);
-  const selectedCarType = CAR_TYPES.find((c) => c.id === carTypeId) || CAR_TYPES[0];
+  const routeInfo = useMemo(() => estimateRoute(fromCity, toCity), [fromCity, toCity]);
+  const selectedCarType = useMemo(
+    () => CAR_TYPES.find((c) => c.id === carTypeId) || CAR_TYPES[0],
+    [carTypeId]
+  );
 
-  const routeMatches = drivers.filter((d) => {
-    const cityMatch =
-      showAllIndia ||
-      d.city === fromCity ||
-      d.city === toCity ||
-      d.allIndia;
-    const exactCityMatch = d.city === fromCity || d.city === toCity;
-    const typeMatch = carFilter === 'Sabhi' || d.type === carFilter;
-    return (showAllIndia ? cityMatch : exactCityMatch) && typeMatch;
-  });
-
-  // Fallback: if no driver is stationed in the exact from/to city, show All-India drivers automatically
-  const showingAllFallback = !showAllIndia && routeMatches.length === 0;
-  const displayedDrivers = showingAllFallback
-    ? drivers.filter((d) => carFilter === 'Sabhi' || d.type === carFilter)
-    : routeMatches;
+  const { displayedDrivers, showingAllFallback } = useMemo(() => {
+    const matches = drivers.filter((d) => {
+      const cityMatch = showAllIndia || d.city === fromCity || d.city === toCity || d.allIndia;
+      const exactCityMatch = d.city === fromCity || d.city === toCity;
+      const typeMatch = carFilter === 'Sabhi' || d.type === carFilter;
+      return (showAllIndia ? cityMatch : exactCityMatch) && typeMatch;
+    });
+    const fallback = !showAllIndia && matches.length === 0;
+    return {
+      displayedDrivers: fallback
+        ? drivers.filter((d) => carFilter === 'Sabhi' || d.type === carFilter)
+        : matches,
+      showingAllFallback: fallback,
+    };
+  }, [drivers, showAllIndia, fromCity, toCity, carFilter]);
 
   const activeDriver = selectedDriver || displayedDrivers[0] || null;
   const activeSeats = activeDriver ? activeDriver.totalSeats : selectedCarType.seats;
@@ -133,40 +136,43 @@ export default function SearchTab({
     scrollToElement('booking-form');
   }
 
+  function buildTicketText(booking) {
+    return `CALL TAXI Booking\nID: ${booking.bookingId}\nOTP: ${booking.otp}\nRoute: ${booking.from} -> ${booking.to}\nDriver: ${booking.driverName} (${booking.driverPhone})\nCar: ${booking.car} (${booking.plate})\nTotal: ${formatINR(booking.totalPaid)}`;
+  }
+
   function handleCopyTicket(booking) {
-    const text = `CALL TAXI Booking\nID: ${booking.bookingId}\nOTP: ${booking.otp}\nRoute: ${booking.from} -> ${booking.to}\nDriver: ${booking.driverName} (${booking.driverPhone})\nCar: ${booking.car} (${booking.plate})\nTotal: ${formatINR(booking.totalPaid)}`;
-    navigator.clipboard?.writeText(text).then(() => {
+    navigator.clipboard?.writeText(buildTicketText(booking)).then(() => {
       setCopiedTicket(true);
       setTimeout(() => setCopiedTicket(false), 2000);
     });
   }
 
   return (
-    <main className="px-4 pt-4">
-      {/* Hero Banner */}
-      <section className="bg-black text-white rounded-[26px] overflow-hidden border-2 border-black">
+    <main className="px-4 pt-4 motion-tab">
+      {/* Luxury Dual-Tone Hero Banner */}
+      <section className="bg-dual-luxury rounded-[26px] overflow-hidden shadow-[0_18px_40px_-14px_rgba(110,13,37,0.45)] border border-white/10">
         <div className="p-5">
-          <span className="inline-flex bg-[var(--taxi)] text-black text-[11px] font-black px-2.5 py-1 rounded-full">
+          <span className="inline-flex bg-dual-tone text-white text-[11px] font-bold px-3 py-1 rounded-full shadow-sm">
             ALL INDIA • {INDIAN_CITIES.length}+ CITIES LIVE
           </span>
-          <h1 className="font-display font-black text-[32px] leading-[1.05] mt-3 [overflow-wrap:anywhere]">
+          <h1 className="font-display font-black text-[30px] leading-[1.08] mt-3 [overflow-wrap:anywhere]">
             {t.hero}
           </h1>
-          <p className="text-white/80 text-[14px] mt-2">
-            Kashmir se Kanyakumari, Gujarat se Assam — shared seat ya poori gaadi, seedha call aur instant booking.
+          <p className="text-white/80 text-[13.5px] mt-2 leading-relaxed">
+            Kashmir se Kanyakumari, Gujarat se Assam — shared seat ya poori gaadi, effortless booking.
           </p>
-          <div className="grid grid-cols-3 gap-2 mt-4 text-center">
-            <div className="bg-white/10 rounded-xl py-2">
+          <div className="grid grid-cols-3 gap-2.5 mt-4 text-center">
+            <div className="bg-white/10 backdrop-blur-sm rounded-2xl py-2.5 border border-white/10">
               <b className="block text-[17px]">{INDIAN_CITIES.length}+</b>
-              <span className="text-[11px]">Sheher</span>
+              <span className="text-[11px] text-white/75">Sheher</span>
             </div>
-            <div className="bg-white/10 rounded-xl py-2">
+            <div className="bg-white/10 backdrop-blur-sm rounded-2xl py-2.5 border border-white/10">
               <b className="block text-[17px]">{drivers.length}</b>
-              <span className="text-[11px]">Live Drivers</span>
+              <span className="text-[11px] text-white/75">Live Drivers</span>
             </div>
-            <div className="bg-white/10 rounded-xl py-2">
+            <div className="bg-white/10 backdrop-blur-sm rounded-2xl py-2.5 border border-white/10">
               <b className="block text-[17px]">₹600+</b>
-              <span className="text-[11px]">Se shuru</span>
+              <span className="text-[11px] text-white/75">Se shuru</span>
             </div>
           </div>
         </div>
@@ -177,7 +183,7 @@ export default function SearchTab({
             setToCity('Jaipur');
             scrollToElement('search-results');
           }}
-          className="w-full bg-[var(--taxi)] text-black px-5 py-3 flex justify-between items-center text-left hover:brightness-95 transition"
+          className="motion-btn w-full bg-dual-tone px-5 py-3 flex justify-between items-center text-left"
         >
           <span className="font-bold text-[13px]">
             Popular All-India: {fromCity} → {toCity}
@@ -188,25 +194,25 @@ export default function SearchTab({
       </section>
 
       {/* Search Card */}
-      <section className="bg-[var(--card)] border-2 border-black rounded-[22px] p-4 mt-4 shadow-[4px_4px_0_#111]">
+      <section className="luxury-card rounded-[24px] p-4 mt-4">
         <div className="flex items-center justify-between">
           <h2 className="font-display font-extrabold text-[19px]">{t.whereToGo}</h2>
-          <span className="text-[11px] bg-[var(--soft)] text-black px-2 py-1 rounded-full font-bold">
+          <span className="text-[11px] bg-[var(--soft)] text-[var(--maroon)] px-2.5 py-1 rounded-full font-bold">
             ALL INDIA
           </span>
         </div>
 
-        <div className="mt-3 space-y-2">
+        <div className="mt-3 space-y-2.5">
           <label className="block">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[12px] font-bold flex gap-1 items-center">
-                <MapPin className="w-4 h-4" /> {t.fromLabel}
+              <span className="text-[12px] font-bold flex gap-1 items-center text-[var(--muted)]">
+                <MapPin className="w-4 h-4 text-[var(--crimson)]" /> {t.fromLabel}
               </span>
               <button
                 type="button"
                 disabled={gpsBusy}
                 onClick={onDetectGps}
-                className="text-[11px] font-black bg-[var(--soft)] text-black border border-black px-2 py-0.5 rounded-full flex items-center gap-1"
+                className="motion-btn text-[11px] font-bold bg-[var(--soft)] text-[var(--maroon)] border border-[var(--line)] px-2.5 py-1 rounded-full flex items-center gap-1"
               >
                 <LocateFixed className="w-3 h-3" /> {gpsBusy ? 'GPS...' : 'Use GPS'}
               </button>
@@ -214,7 +220,7 @@ export default function SearchTab({
             <select
               value={fromCity}
               onChange={(e) => setFromCity(e.target.value)}
-              className="w-full mt-1 border-2 border-black rounded-xl px-3 py-3 bg-[var(--surface)] font-bold"
+              className="luxury-input w-full mt-1 rounded-2xl px-3.5 py-3 font-bold"
             >
               {INDIAN_CITIES.map((city) => (
                 <option key={city} value={city}>
@@ -230,19 +236,19 @@ export default function SearchTab({
           <button
             type="button"
             onClick={onSwapCities}
-            className="w-full border-2 border-dashed border-black rounded-xl py-1.5 text-[12px] font-bold flex items-center justify-center gap-2 hover:bg-[var(--soft)] transition"
+            className="motion-btn w-full border border-dashed border-[var(--crimson)]/40 rounded-2xl py-2 text-[12px] font-bold flex items-center justify-center gap-2 text-[var(--crimson)] hover:bg-[var(--soft)]"
           >
             <ArrowRightLeft className="w-4 h-4" /> {t.swapBtn} <ArrowRightLeft className="w-4 h-4" />
           </button>
 
           <label className="block">
-            <span className="text-[12px] font-bold flex gap-1 items-center">
-              <Navigation className="w-4 h-4" /> {t.toLabel}
+            <span className="text-[12px] font-bold flex gap-1 items-center text-[var(--muted)]">
+              <Navigation className="w-4 h-4 text-[var(--darkpink)]" /> {t.toLabel}
             </span>
             <select
               value={toCity}
               onChange={(e) => setToCity(e.target.value)}
-              className="w-full mt-1 border-2 border-black rounded-xl px-3 py-3 bg-[var(--surface)] font-bold"
+              className="luxury-input w-full mt-1 rounded-2xl px-3.5 py-3 font-bold"
             >
               {INDIAN_CITIES.map((city) => (
                 <option key={city} value={city}>
@@ -253,29 +259,29 @@ export default function SearchTab({
           </label>
 
           {routeInfo.distanceKm > 0 && (
-            <div className="bg-[var(--soft)] text-black rounded-xl px-3 py-2 text-[12px] font-bold flex justify-between">
+            <div className="bg-[var(--soft)] text-[var(--ink)] rounded-2xl px-3.5 py-2.5 text-[12px] font-bold flex justify-between border border-[var(--line)]">
               <span>
                 Route: {fromCity} → {toCity}
               </span>
-              <span>
+              <span className="text-[var(--crimson)]">
                 ~{routeInfo.distanceKm} km • {routeInfo.durationText}
               </span>
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             <label className="block">
-              <span className="text-[12px] font-bold flex gap-1 items-center">
-                <CalendarDays className="w-4 h-4" /> DATE
+              <span className="text-[12px] font-bold flex gap-1 items-center text-[var(--muted)]">
+                <CalendarDays className="w-4 h-4 text-[var(--crimson)]" /> DATE
               </span>
               <input
                 type="date"
                 min={todayISO()}
                 value={travelDate}
                 onChange={(e) => setTravelDate(e.target.value)}
-                className="w-full mt-1 border-2 border-black rounded-xl px-3 py-3 bg-[var(--surface)] font-bold"
+                className="luxury-input w-full mt-1 rounded-2xl px-3 py-3 font-bold"
               />
-              <div className="flex gap-1 mt-1">
+              <div className="flex gap-1.5 mt-1.5">
                 {[
                   { label: 'Aaj', val: addDaysISO(0) },
                   { label: 'Kal', val: addDaysISO(1) },
@@ -285,10 +291,10 @@ export default function SearchTab({
                     key={d.label}
                     type="button"
                     onClick={() => setTravelDate(d.val)}
-                    className={`flex-1 text-[11px] font-bold py-1 rounded-lg border border-black ${
+                    className={`motion-btn flex-1 text-[11px] font-bold py-1.5 rounded-xl border ${
                       travelDate === d.val
-                        ? 'bg-black text-[var(--taxi)]'
-                        : 'bg-[var(--surface)]'
+                        ? 'bg-dual-tone border-transparent shadow-sm'
+                        : 'bg-[var(--surface)] border-[var(--line)]'
                     }`}
                   >
                     {d.label}
@@ -298,13 +304,13 @@ export default function SearchTab({
             </label>
 
             <label className="block">
-              <span className="text-[12px] font-bold flex gap-1 items-center">
-                <Users className="w-4 h-4" /> PASSENGERS
+              <span className="text-[12px] font-bold flex gap-1 items-center text-[var(--muted)]">
+                <Users className="w-4 h-4 text-[var(--crimson)]" /> PASSENGERS
               </span>
               <select
                 value={passengers}
                 onChange={(e) => setPassengers(Number(e.target.value))}
-                className="w-full mt-1 border-2 border-black rounded-xl px-3 py-3 bg-[var(--surface)] font-bold"
+                className="luxury-input w-full mt-1 rounded-2xl px-3 py-3 font-bold"
               >
                 {[1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 17].map((n) => (
                   <option key={n} value={n}>
@@ -316,13 +322,13 @@ export default function SearchTab({
           </div>
 
           <label className="block">
-            <span className="text-[12px] font-bold flex gap-1 items-center">
-              <Car className="w-4 h-4" /> GAADI KA TYPE (FILTER)
+            <span className="text-[12px] font-bold flex gap-1 items-center text-[var(--muted)]">
+              <Car className="w-4 h-4 text-[var(--crimson)]" /> GAADI KA TYPE (FILTER)
             </span>
             <select
               value={carFilter}
               onChange={(e) => setCarFilter(e.target.value)}
-              className="w-full mt-1 border-2 border-black rounded-xl px-3 py-3 bg-[var(--surface)] font-bold"
+              className="luxury-input w-full mt-1 rounded-2xl px-3.5 py-3 font-bold"
             >
               <option value="Sabhi">Sabhi</option>
               {CAR_TYPES.map((c) => (
@@ -335,12 +341,12 @@ export default function SearchTab({
         </div>
 
         {/* Ride Mode Toggle */}
-        <div className="grid grid-cols-2 gap-2 mt-4 p-1.5 bg-[var(--soft)] rounded-2xl">
+        <div className="grid grid-cols-2 gap-2 mt-4 p-1.5 bg-[var(--soft)] rounded-2xl border border-[var(--line)]">
           <button
             type="button"
             onClick={() => setRideMode('shared')}
-            className={`rounded-xl py-3 text-left px-3 transition ${
-              rideMode === 'shared' ? 'bg-black text-white shadow' : 'text-black'
+            className={`motion-btn rounded-xl py-2.5 text-left px-3 ${
+              rideMode === 'shared' ? 'bg-dual-tone shadow-md' : 'text-[var(--ink)]'
             }`}
           >
             <b className="block text-[14px]">{t.sharedTitle}</b>
@@ -349,8 +355,8 @@ export default function SearchTab({
           <button
             type="button"
             onClick={() => setRideMode('private')}
-            className={`rounded-xl py-3 text-left px-3 transition ${
-              rideMode === 'private' ? 'bg-black text-white shadow' : 'text-black'
+            className={`motion-btn rounded-xl py-2.5 text-left px-3 ${
+              rideMode === 'private' ? 'bg-dual-tone shadow-md' : 'text-[var(--ink)]'
             }`}
           >
             <b className="block text-[14px]">{t.privateTitle}</b>
@@ -359,22 +365,22 @@ export default function SearchTab({
         </div>
 
         {/* Summary & Search CTA */}
-        <div className="bg-black text-white rounded-xl p-3 mt-3 flex justify-between items-center gap-2">
+        <div className="bg-dual-luxury rounded-2xl p-3.5 mt-3.5 flex justify-between items-center gap-2 shadow-md">
           <div className="min-w-0">
-            <p className="text-[11px] opacity-75 truncate">
+            <p className="text-[11px] text-white/75 truncate">
               {fromCity} → {toCity} •{' '}
               {rideMode === 'shared' ? `${effectivePassengers} Seat Shared` : 'Poori Gaadi'} •{' '}
               {activeDriver?.name || selectedCarType.name}
             </p>
             <p className="font-display font-black text-[22px]">
               {formatINR(totalPayable)}{' '}
-              <span className="text-[12px] font-medium opacity-70">total</span>
+              <span className="text-[12px] font-medium text-white/70">total</span>
             </p>
           </div>
           <button
             type="button"
             onClick={() => scrollToElement('search-results')}
-            className="shrink-0 bg-[var(--taxi)] text-black font-black px-4 py-2.5 rounded-xl text-[13px] flex items-center gap-1.5"
+            className="motion-btn shrink-0 bg-dual-tone font-black px-4 py-2.5 rounded-xl text-[13px] flex items-center gap-1.5 shadow"
           >
             <Search className="w-4 h-4" /> {t.search}
           </button>
@@ -400,25 +406,27 @@ export default function SearchTab({
           <button
             type="button"
             onClick={() => onGoToTab('map')}
-            className="shrink-0 bg-black text-[var(--taxi)] font-bold text-[12px] px-3 py-2 rounded-xl flex items-center gap-1"
+            className="motion-btn shrink-0 bg-dual-luxury font-bold text-[12px] px-3 py-2 rounded-xl flex items-center gap-1"
           >
-            <MapIcon className="w-4 h-4" /> MAP
+            <MapIcon className="w-4 h-4 text-[var(--pink-glow)]" /> MAP
           </button>
         </div>
 
-        <div className="flex flex-wrap gap-2 mt-2">
+        <div className="flex flex-wrap gap-2 mt-2.5">
           <button
             type="button"
             onClick={handleAutoAllocate}
-            className="px-3 py-1.5 rounded-full text-[12px] font-black border-2 border-black bg-[var(--taxi)] text-black flex items-center gap-1"
+            className="motion-btn px-3.5 py-1.5 rounded-full text-[12px] font-bold bg-dual-tone flex items-center gap-1.5 shadow-sm"
           >
             <Sparkles className="w-3.5 h-3.5" /> Auto-Assign Best Driver
           </button>
           <button
             type="button"
             onClick={() => setShowAllIndia((prev) => !prev)}
-            className={`px-3 py-1.5 rounded-full text-[12px] font-bold border-2 border-black transition ${
-              showAllIndia ? 'bg-black text-[var(--taxi)]' : 'bg-[var(--card)]'
+            className={`motion-btn px-3 py-1.5 rounded-full text-[12px] font-bold border ${
+              showAllIndia
+                ? 'bg-dual-luxury border-transparent'
+                : 'bg-[var(--card)] border-[var(--line)]'
             }`}
           >
             {showAllIndia ? '✓ All India Drivers ON' : 'Poore India ke Drivers Dikhao'}
@@ -427,40 +435,41 @@ export default function SearchTab({
             <button
               type="button"
               onClick={() => setCarFilter('Sabhi')}
-              className="px-3 py-1.5 rounded-full text-[12px] font-bold border border-black bg-[var(--soft)] text-black"
+              className="motion-btn px-3 py-1.5 rounded-full text-[12px] font-bold border border-[var(--line)] bg-[var(--soft)] text-[var(--maroon)]"
             >
               Filter Clear ({carFilter}) ×
             </button>
           )}
         </div>
         {autoAllocReason && (
-          <p className="mt-2 text-[12px] font-bold bg-[var(--soft)] text-black border border-black rounded-xl px-3 py-2">
+          <p className="motion-drawer mt-2 text-[12px] font-bold bg-[var(--soft)] text-[var(--maroon)] border border-[var(--line)] rounded-xl px-3 py-2">
             {autoAllocReason}
           </p>
         )}
 
         {displayedDrivers.length === 0 ? (
-          <p className="mt-3 bg-[var(--card)] border rounded-2xl p-4 text-[13px] font-bold">
+          <p className="mt-3 luxury-card rounded-2xl p-4 text-[13px] font-bold">
             Is filter ke liye koi driver nahi mila. Filter badlo ya Drivers tab se naya driver jodo.
           </p>
         ) : (
-          <div className="space-y-3 mt-3">
+          <div className="space-y-3.5 mt-3">
             {displayedDrivers.map((drv) => {
               const isSelected = activeDriver?.id === drv.id;
               return (
                 <article
                   key={drv.id}
-                  className={`bg-[var(--card)] border-2 rounded-[20px] p-3 transition ${
-                    isSelected ? 'border-black shadow-[4px_4px_0_#111]' : 'border-black/70'
+                  className={`motion-card luxury-card rounded-[22px] p-3.5 ${
+                    isSelected ? 'ring-2 ring-[var(--darkpink)]' : ''
                   }`}
                 >
                   <img
                     src={getCarImage(drv.car)}
                     alt={drv.car}
-                    className="w-full h-[135px] object-cover rounded-xl mb-3"
+                    loading="lazy"
+                    className="w-full h-[135px] object-cover rounded-2xl mb-3"
                   />
                   <div className="flex gap-3">
-                    <div className="w-11 h-11 rounded-full bg-[var(--taxi)] border-2 border-black flex items-center justify-center font-black text-black shrink-0">
+                    <div className="w-11 h-11 rounded-full bg-dual-tone flex items-center justify-center font-black shrink-0 shadow-sm">
                       {drv.name[0]}
                     </div>
                     <div className="flex-1 min-w-0">
@@ -468,38 +477,38 @@ export default function SearchTab({
                       <p className="text-[12px] text-[var(--muted)] [overflow-wrap:anywhere]">
                         {drv.car} • {drv.plate}
                       </p>
-                      <p className="text-[12px] font-bold">
+                      <p className="text-[12px] font-bold text-[var(--crimson)]">
                         {drv.city} • {drv.type} • {formatINR(drv.fare)} / seat
                       </p>
                     </div>
-                    <span className="flex items-center gap-1 bg-black text-[var(--taxi)] h-fit px-2 py-1 rounded-full text-[12px] font-black">
-                      <Star className="w-3.5 h-3.5 fill-yellow-400" />
+                    <span className="flex items-center gap-1 bg-dual-luxury h-fit px-2.5 py-1 rounded-full text-[12px] font-black">
+                      <Star className="w-3.5 h-3.5 fill-[var(--pink-glow)] text-[var(--pink-glow)]" />
                       {drv.rating.toFixed(1)}
                     </span>
                   </div>
 
-                  <div className="text-[12px] mt-2 bg-[var(--soft)] text-black rounded-lg px-2.5 py-2 flex items-center justify-between gap-2">
+                  <div className="text-[12px] mt-2.5 bg-[var(--soft)] text-[var(--ink)] rounded-xl px-3 py-2 flex items-center justify-between gap-2">
                     <span>
                       <b>{drv.seatsLeft}</b> / {drv.totalSeats} seats khali • {drv.phone}
                     </span>
                     {drv.allIndia && (
-                      <span className="bg-black text-[var(--taxi)] text-[10px] font-black px-2 py-0.5 rounded-full">
+                      <span className="bg-dual-tone text-[10px] font-bold px-2 py-0.5 rounded-full">
                         ALL INDIA
                       </span>
                     )}
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 mt-2">
+                  <div className="grid grid-cols-3 gap-2 mt-2.5">
                     <button
                       type="button"
                       onClick={() => handleSelectDriverForBooking(drv)}
-                      className="col-span-2 bg-[var(--taxi)] text-black border-2 border-black font-bold py-2.5 rounded-xl text-[12px]"
+                      className="motion-btn col-span-2 bg-dual-tone font-bold py-2.5 rounded-xl text-[12px]"
                     >
                       {t.bookDriverBtn}
                     </button>
                     <a
                       href={`tel:${drv.phone.replace(/\s+/g, '')}`}
-                      className="bg-[var(--green)] text-white font-bold py-2.5 rounded-xl text-[12px] flex items-center justify-center gap-1"
+                      className="motion-btn bg-[var(--green)] text-white font-bold py-2.5 rounded-xl text-[12px] flex items-center justify-center gap-1"
                     >
                       <Phone className="w-3.5 h-3.5" /> {t.callBtn}
                     </a>
@@ -507,9 +516,9 @@ export default function SearchTab({
                   <button
                     type="button"
                     onClick={() => onViewOnMap(drv)}
-                    className="w-full mt-2 bg-black text-white font-bold py-2 rounded-xl text-[12px] flex items-center justify-center gap-1"
+                    className="motion-btn w-full mt-2 bg-dual-luxury font-bold py-2 rounded-xl text-[12px] flex items-center justify-center gap-1"
                   >
-                    <MapIcon className="w-4 h-4" /> {t.mapBtn}
+                    <MapIcon className="w-4 h-4 text-[var(--pink-glow)]" /> {t.mapBtn}
                   </button>
                 </article>
               );
@@ -532,22 +541,23 @@ export default function SearchTab({
                 key={c.id}
                 type="button"
                 onClick={() => onSelectCarType(c.id, true)}
-                className={`text-left rounded-[20px] border-2 p-3 transition ${
-                  active
-                    ? 'border-black bg-[var(--taxi)] text-black shadow-[4px_4px_0_#111]'
-                    : 'border-[var(--line)] bg-[var(--card)]'
+                className={`motion-card text-left rounded-[22px] p-3 ${
+                  active ? 'bg-dual-tone shadow-lg' : 'luxury-card'
                 }`}
               >
                 <img
                   src={c.image}
                   alt={c.alt}
-                  className="w-full h-[135px] object-cover rounded-xl mb-2"
+                  loading="lazy"
+                  className="w-full h-[125px] object-cover rounded-xl mb-2"
                 />
                 <b className="font-display block mt-1">{c.name}</b>
-                <p className="text-[12px] leading-tight mt-1 [overflow-wrap:anywhere]">{c.desc}</p>
+                <p className={`text-[12px] leading-tight mt-1 ${active ? 'text-white/85' : 'text-[var(--muted)]'}`}>
+                  {c.desc}
+                </p>
                 <div className="flex justify-between items-end mt-3">
                   <span className="font-black text-[19px]">{formatINR(c.price)}</span>
-                  <span className="text-[11px] font-bold bg-white/85 text-black px-2 py-1 rounded-full">
+                  <span className="text-[11px] font-bold bg-white/90 text-[var(--maroon)] px-2 py-0.5 rounded-full">
                     {c.seats} Seat
                   </span>
                 </div>
@@ -575,7 +585,7 @@ export default function SearchTab({
                   setToCity(r.to);
                   scrollToElement('search-results');
                 }}
-                className="w-full bg-[var(--card)] border border-[var(--line)] rounded-2xl p-3 flex items-center justify-between text-left hover:border-black transition"
+                className="motion-card luxury-card w-full rounded-2xl p-3.5 flex items-center justify-between text-left"
               >
                 <span>
                   <b>
@@ -585,7 +595,7 @@ export default function SearchTab({
                     {r.region} India • {info.distanceKm} KM • {info.durationText}
                   </span>
                 </span>
-                <span className="flex items-center gap-1 font-bold text-[13px]">
+                <span className="flex items-center gap-1 font-bold text-[13px] text-[var(--crimson)]">
                   Chunno <ChevronRight className="w-4 h-4" />
                 </span>
               </button>
@@ -595,12 +605,12 @@ export default function SearchTab({
       </section>
 
       {/* Final Price Box */}
-      <section className="mt-6 bg-[var(--taxi)] text-black border-2 border-black rounded-[22px] p-4">
+      <section className="mt-6 bg-dual-tone rounded-[24px] p-4 shadow-lg">
         <h2 className="font-display font-black text-[19px]">Final Price — Bas Ek Kiraya</h2>
-        <p className="text-[13px] mt-1 font-medium">
+        <p className="text-[13px] mt-1 text-white/90">
           Driver ne jo kiraya rakha, wahi passenger ko dikhega aur wahi pay hoga. Koi chhupa charge nahi.
         </p>
-        <p className="text-[12px] mt-2 font-bold">
+        <p className="text-[12px] mt-2 font-bold text-white/95">
           Choice: {activeDriver?.name || selectedCarType.name} •{' '}
           {rideMode === 'shared' ? `${effectivePassengers} seat shared` : `Poori gaadi (${activeSeats} seat)`} •{' '}
           {fromCity} → {toCity} • Final: {formatINR(totalPayable)}
@@ -608,14 +618,15 @@ export default function SearchTab({
       </section>
 
       {/* Booking Form */}
-      <section id="booking-form" className="mt-6 bg-[var(--card)] border-2 border-black rounded-[22px] p-4">
+      <section id="booking-form" className="mt-6 luxury-card rounded-[24px] p-4">
         <h2 className="font-display font-extrabold text-[21px]">{t.bookingFormTitle}</h2>
         {activeDriver && (
           <>
             <img
               src={getCarImage(activeDriver.car)}
               alt={activeDriver.car}
-              className="w-full h-[135px] object-cover rounded-xl mt-3"
+              loading="lazy"
+              className="w-full h-[135px] object-cover rounded-2xl mt-3"
             />
             <p className="text-[13px] text-[var(--muted)] mt-2">
               Driver:{' '}
@@ -627,13 +638,13 @@ export default function SearchTab({
               <button
                 type="button"
                 onClick={() => onViewOnMap(activeDriver)}
-                className="bg-black text-white font-bold px-3 py-2 rounded-xl text-[12px] flex items-center gap-1"
+                className="motion-btn bg-dual-luxury font-bold px-3 py-2 rounded-xl text-[12px] flex items-center gap-1"
               >
-                <MapIcon className="w-4 h-4" /> Is Driver ko MAP par dekho
+                <MapIcon className="w-4 h-4 text-[var(--pink-glow)]" /> Is Driver ko MAP par dekho
               </button>
               <a
                 href={`tel:${activeDriver.phone.replace(/\s+/g, '')}`}
-                className="bg-[var(--green)] text-white font-bold px-3 py-2 rounded-xl text-[12px] flex items-center gap-1"
+                className="motion-btn bg-[var(--green)] text-white font-bold px-3 py-2 rounded-xl text-[12px] flex items-center gap-1"
               >
                 <Phone className="w-4 h-4" /> Call {activeDriver.phone}
               </a>
@@ -643,53 +654,53 @@ export default function SearchTab({
 
         <div className="space-y-3 mt-3">
           <label className="block">
-            <span className="text-[12px] font-bold">POORA NAAM *</span>
+            <span className="text-[12px] font-bold text-[var(--muted)]">POORA NAAM *</span>
             <input
               value={passengerForm.name}
               onChange={(e) => setPassengerForm({ ...passengerForm, name: e.target.value })}
               placeholder="Jaise: Vimal Soni"
-              className="w-full mt-1 border-2 border-black rounded-xl px-3 py-3 bg-[var(--surface)]"
+              className="luxury-input w-full mt-1 rounded-2xl px-3.5 py-3"
             />
           </label>
 
           <label className="block">
-            <span className="text-[12px] font-bold">MOBILE NUMBER *</span>
+            <span className="text-[12px] font-bold text-[var(--muted)]">MOBILE NUMBER *</span>
             <input
               value={passengerForm.mobile}
               onChange={(e) => setPassengerForm({ ...passengerForm, mobile: e.target.value })}
               inputMode="tel"
               placeholder="10-digit mobile"
-              className="w-full mt-1 border-2 border-black rounded-xl px-3 py-3 bg-[var(--surface)]"
+              className="luxury-input w-full mt-1 rounded-2xl px-3.5 py-3"
             />
           </label>
 
           <label className="block">
-            <span className="text-[12px] font-bold">EMERGENCY CONTACT</span>
+            <span className="text-[12px] font-bold text-[var(--muted)]">EMERGENCY CONTACT</span>
             <input
               value={passengerForm.emergency}
               onChange={(e) => setPassengerForm({ ...passengerForm, emergency: e.target.value })}
               inputMode="tel"
               placeholder="Ghar / dost ka number"
-              className="w-full mt-1 border-2 border-black rounded-xl px-3 py-3 bg-[var(--surface)]"
+              className="luxury-input w-full mt-1 rounded-2xl px-3.5 py-3"
             />
           </label>
 
           <label className="block">
-            <span className="text-[12px] font-bold">PICKUP LANDMARK / ADDRESS</span>
+            <span className="text-[12px] font-bold text-[var(--muted)]">PICKUP LANDMARK / ADDRESS</span>
             <input
               value={passengerForm.pickupPoint || ''}
               onChange={(e) => setPassengerForm({ ...passengerForm, pickupPoint: e.target.value })}
               placeholder="Jaise: Railway Station Gate 2 / Airport"
-              className="w-full mt-1 border-2 border-black rounded-xl px-3 py-3 bg-[var(--surface)]"
+              className="luxury-input w-full mt-1 rounded-2xl px-3.5 py-3"
             />
           </label>
 
           <label className="block">
-            <span className="text-[12px] font-bold">PAYMENT MODE</span>
+            <span className="text-[12px] font-bold text-[var(--muted)]">PAYMENT MODE</span>
             <select
               value={paymentMethod}
               onChange={(e) => setPaymentMethod(e.target.value)}
-              className="w-full mt-1 border-2 border-black rounded-xl px-3 py-3 bg-[var(--surface)] font-bold"
+              className="luxury-input w-full mt-1 rounded-2xl px-3.5 py-3 font-bold"
             >
               <option value="UPI / Cash">UPI / Cash (Driver ko ride par)</option>
               <option value="UPI Instant">UPI Instant</option>
@@ -699,18 +710,21 @@ export default function SearchTab({
           </label>
         </div>
 
-        <div className="bg-[var(--soft)] text-black rounded-xl p-3 mt-3 text-[13px]">
+        <div className="bg-[var(--soft)] text-[var(--ink)] rounded-2xl p-3.5 mt-3 text-[13px] border border-[var(--line)]">
           <div className="flex justify-between font-black text-[15px]">
             <span>Final Price — Aap pay karenge</span>
-            <span>{formatINR(totalPayable)}</span>
+            <span className="text-[var(--crimson)]">{formatINR(totalPayable)}</span>
           </div>
-          <p className="text-[12px] mt-1">
+          <p className="text-[12px] mt-1 text-[var(--muted)]">
             {fromCity} → {toCity} • {effectivePassengers} seat ({rideMode}) • {paymentMethod}
           </p>
         </div>
 
         {bookingMsg && (
-          <p className="text-[13px] font-bold mt-3 bg-[var(--soft)] text-black p-2.5 rounded-lg border border-black">
+          <p
+            aria-live="polite"
+            className="motion-drawer text-[13px] font-bold mt-3 bg-[var(--soft)] text-[var(--maroon)] p-3 rounded-xl border border-[var(--line)]"
+          >
             {bookingMsg}
           </p>
         )}
@@ -727,13 +741,13 @@ export default function SearchTab({
               paymentMethod,
             })
           }
-          className="w-full mt-3 bg-black text-[var(--taxi)] font-black py-3.5 rounded-xl disabled:opacity-50"
+          className="motion-btn w-full mt-3 bg-dual-tone font-black py-3.5 rounded-2xl disabled:opacity-50 shadow-lg"
         >
           {bookingBusy ? 'Database me save ho raha hai…' : `PAY ${formatINR(totalPayable)} • ${t.book}`}
         </button>
 
         {latestBooking && (
-          <div className="mt-4 border-2 border-dashed border-black rounded-2xl p-4 bg-[var(--soft)] text-black">
+          <div className="motion-drawer mt-4 border border-[var(--crimson)]/40 rounded-2xl p-4 bg-[var(--soft)] text-[var(--ink)]">
             <img
               src={getCarImage(latestBooking.car)}
               alt={latestBooking.car}
@@ -746,7 +760,7 @@ export default function SearchTab({
               Booking ID: <b className="text-[18px]">{latestBooking.bookingId}</b>
             </p>
             <p className="text-[14px]">
-              OTP: <b className="text-[20px] tracking-[0.2em]">{latestBooking.otp}</b>{' '}
+              OTP: <b className="text-[20px] tracking-[0.2em] text-[var(--crimson)]">{latestBooking.otp}</b>{' '}
               <span className="text-[12px]">(Driver ko ride pe dikhana)</span>
             </p>
             <p className="text-[13px] mt-1">
@@ -760,26 +774,36 @@ export default function SearchTab({
               <button
                 type="button"
                 onClick={() => onGoToTab('rides')}
-                className="bg-[var(--taxi)] border-2 border-black font-bold px-3 py-2 rounded-xl text-[13px]"
+                className="motion-btn bg-dual-tone font-bold px-3 py-2 rounded-xl text-[13px]"
               >
                 Meri Ride me dekho →
               </button>
               <button
                 type="button"
                 onClick={() => onTrackBooking(latestBooking)}
-                className="bg-black text-white font-bold px-3 py-2 rounded-xl text-[13px] flex items-center justify-center gap-1"
+                className="motion-btn bg-dual-luxury font-bold px-3 py-2 rounded-xl text-[13px] flex items-center justify-center gap-1"
               >
-                <MapIcon className="w-4 h-4" /> MAP TRACKING
+                <MapIcon className="w-4 h-4 text-[var(--pink-glow)]" /> MAP TRACKING
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() => handleCopyTicket(latestBooking)}
-              className="w-full mt-2 bg-white border-2 border-black font-bold px-3 py-2 rounded-xl text-[12px] flex items-center justify-center gap-1"
-            >
-              <Copy className="w-3.5 h-3.5" />{' '}
-              {copiedTicket ? '✓ Ticket Copy Ho Gaya!' : 'Booking Ticket Copy Karo'}
-            </button>
+            <div className="grid grid-cols-2 gap-2 mt-2">
+              <button
+                type="button"
+                onClick={() => handleCopyTicket(latestBooking)}
+                className="motion-btn bg-[var(--card)] border border-[var(--line)] font-bold px-3 py-2 rounded-xl text-[12px] flex items-center justify-center gap-1"
+              >
+                <Copy className="w-3.5 h-3.5" />{' '}
+                {copiedTicket ? '✓ Copied!' : 'Booking Ticket Copy Karo'}
+              </button>
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(buildTicketText(latestBooking))}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="motion-btn bg-[var(--green)] text-white font-bold px-3 py-2 rounded-xl text-[12px] flex items-center justify-center gap-1"
+              >
+                <Share2 className="w-3.5 h-3.5" /> WhatsApp Share
+              </a>
+            </div>
           </div>
         )}
       </section>

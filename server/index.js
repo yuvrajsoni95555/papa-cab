@@ -85,9 +85,23 @@ function loadDb() {
 }
 
 let state = loadDb();
+let persistTimer = null;
+
+function persistDbImmediate() {
+  const tmpPath = `${DB_PATH}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(state, null, 2));
+  fs.renameSync(tmpPath, DB_PATH);
+}
 
 function persistDb() {
-  fs.writeFileSync(DB_PATH, JSON.stringify(state, null, 2));
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    fs.promises
+      .writeFile(`${DB_PATH}.tmp`, JSON.stringify(state, null, 2))
+      .then(() => fs.promises.rename(`${DB_PATH}.tmp`, DB_PATH))
+      .catch(() => {});
+  }, 40);
 }
 
 function pushNotification(title, body, kind = 'info') {
@@ -346,9 +360,14 @@ app.post('/api/bookings', (req, res) => {
   res.status(201).json({ booking, state });
 });
 
+const ALLOWED_BOOKING_STATUSES = new Set(['Confirmed', 'On Trip', 'Completed', 'Cancelled']);
+
 app.patch('/api/bookings/:id/status', (req, res) => {
   const { id } = req.params;
   const { status } = req.body || {};
+  if (!ALLOWED_BOOKING_STATUSES.has(status)) {
+    return res.status(400).json({ error: 'Invalid booking status' });
+  }
   const booking = state.bookings.find((b) => b.id === id || b.bookingId === id);
   if (!booking) return res.status(404).json({ error: 'Booking nahi mili' });
 
@@ -409,7 +428,8 @@ app.post('/api/sos', (req, res) => {
 
 app.post('/api/reset', (_req, res) => {
   state = defaultState();
-  syncAll();
+  persistDbImmediate();
+  broadcast('state:sync', state);
   res.json({ ok: true, state });
 });
 

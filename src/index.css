@@ -1,0 +1,129 @@
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800;900&family=Hind:wght@400;500;600;700&display=swap');
+@import 'maplibre-gl/dist/maplibre-gl.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --taxi: #ffd400;
+  --taxi-deep: #f5b800;
+  --ink: #111111;
+  --surface: #fffdf2;
+  --card: #ffffff;
+  --muted: #68655a;
+  --line: #e8dfb5;
+  --soft: #fff3a8;
+  --green: #16884b;
+  --red: #d92d20;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #17150c;
+    --card: #23201a;
+    --ink: #fff8d6;
+    --muted: #cbc5a8;
+    --line: #3d3827;
+    --soft: #2d2a17;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #0f0e08;
+  font-family: 'Hind', system-ui, sans-serif;
+  color: var(--ink);
+}
+
+.font-display {
+  font-family: 'Archivo', 'Hind', system-ui, sans-serif;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+select,
+input {
+  outline: none;
+}
+
+.pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #111;
+  color: #ffd400;
+  border: 2px solid #ffd400;
+  font-weight: 900;
+  font-size: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.pin--on {
+  background: #ffd400;
+  color: #111;
+  border-color: #111;
+  transform: scale(1.2);
+}
+
+.city-pin {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #111;
+  color: #ffd400;
+  border: 2px solid #ffd400;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.city-pin--to {
+  background: #ffd400;
+  color: #111;
+  border-color: #111;
+}
+
+.taxi-live-pin {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: #16884b;
+  color: #fff;
+  border: 3px solid #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 900;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.map-selected {
+  border-color: #111 !important;
+  background: #fff3a8 !important;
+  color: #111 !important;
+  box-shadow: 4px 4px 0 #111;
+}

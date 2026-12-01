@@ -18,9 +18,12 @@ import {
   CAR_TYPES,
   INDIAN_CITIES,
   POPULAR_ROUTES,
+  addDaysISO,
+  computeTripSeatFare,
   estimateRoute,
   formatINR,
   getCarImage,
+  todayISO,
 } from '../data/indiaData';
 
 export default function SearchTab({
@@ -79,7 +82,8 @@ export default function SearchTab({
 
   const activeDriver = selectedDriver || displayedDrivers[0] || null;
   const activeSeats = activeDriver ? activeDriver.totalSeats : selectedCarType.seats;
-  const perSeatFare = activeDriver ? activeDriver.fare : selectedCarType.price;
+  const baseSeatFare = activeDriver ? activeDriver.fare : selectedCarType.price;
+  const perSeatFare = computeTripSeatFare(baseSeatFare, routeInfo.distanceKm);
   const effectivePassengers =
     rideMode === 'shared'
       ? Math.min(passengers, activeDriver ? Math.max(1, activeDriver.seatsLeft) : activeSeats)
@@ -225,10 +229,31 @@ export default function SearchTab({
               </span>
               <input
                 type="date"
+                min={todayISO()}
                 value={travelDate}
                 onChange={(e) => setTravelDate(e.target.value)}
                 className="w-full mt-1 border-2 border-black rounded-xl px-3 py-3 bg-[var(--surface)] font-bold"
               />
+              <div className="flex gap-1 mt-1">
+                {[
+                  { label: 'Aaj', val: addDaysISO(0) },
+                  { label: 'Kal', val: addDaysISO(1) },
+                  { label: 'Parso', val: addDaysISO(2) },
+                ].map((d) => (
+                  <button
+                    key={d.label}
+                    type="button"
+                    onClick={() => setTravelDate(d.val)}
+                    className={`flex-1 text-[11px] font-bold py-1 rounded-lg border border-black ${
+                      travelDate === d.val
+                        ? 'bg-black text-[var(--taxi)]'
+                        : 'bg-[var(--surface)]'
+                    }`}
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
             </label>
 
             <label className="block">
@@ -592,6 +617,16 @@ export default function SearchTab({
               onChange={(e) => setPassengerForm({ ...passengerForm, emergency: e.target.value })}
               inputMode="tel"
               placeholder="Ghar / dost ka number"
+              className="w-full mt-1 border-2 border-black rounded-xl px-3 py-3 bg-[var(--surface)]"
+            />
+          </label>
+
+          <label className="block">
+            <span className="text-[12px] font-bold">PICKUP LANDMARK / ADDRESS</span>
+            <input
+              value={passengerForm.pickupPoint || ''}
+              onChange={(e) => setPassengerForm({ ...passengerForm, pickupPoint: e.target.value })}
+              placeholder="Jaise: Railway Station Gate 2 / Airport"
               className="w-full mt-1 border-2 border-black rounded-xl px-3 py-3 bg-[var(--surface)]"
             />
           </label>

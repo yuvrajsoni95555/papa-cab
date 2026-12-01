@@ -13,6 +13,8 @@ import {
   INDIAN_CITIES,
   LANGUAGES,
   TRANSLATIONS,
+  isValidIndianMobile,
+  normalizeIndianPhone,
   todayISO,
 } from './data/indiaData';
 import * as db from './services/storageDb';
@@ -24,7 +26,13 @@ import ProfileTab from './components/ProfileTab';
 
 export default function App() {
   const [initialData] = useState(() => db.initDatabase());
-  const [language, setLanguage] = useState('Hinglish');
+  const [language, setLanguage] = useState(() => {
+    try {
+      return localStorage.getItem('papacab_lang_v1') || 'Hinglish';
+    } catch {
+      return 'Hinglish';
+    }
+  });
   const [activeTab, setActiveTab] = useState('search');
 
   const [drivers, setDrivers] = useState(initialData.drivers);
@@ -46,6 +54,7 @@ export default function App() {
     name: initialData.profile.name || 'Vimal Soni',
     mobile: initialData.profile.mobile || '',
     emergency: initialData.profile.emergency || '',
+    pickupPoint: '',
   });
   const [bookingBusy, setBookingBusy] = useState(false);
   const [bookingMsg, setBookingMsg] = useState('');
@@ -174,8 +183,12 @@ export default function App() {
   }
 
   function handleCreateBooking({ driver, passengers: seatCount, totalPaid, distanceKm, paymentMethod }) {
-    if (!passengerForm.name.trim() || passengerForm.mobile.trim().length < 10) {
-      setBookingMsg('Naam aur sahi 10-digit mobile number likho.');
+    if (!passengerForm.name.trim() || !isValidIndianMobile(passengerForm.mobile)) {
+      setBookingMsg('Naam aur sahi 10-digit Indian mobile number (6-9 se shuru) likho.');
+      return;
+    }
+    if (!travelDate || travelDate < todayISO()) {
+      setBookingMsg('Sahi aaj ya aane wali travel date chunno.');
       return;
     }
     if (!driver) {
@@ -188,8 +201,9 @@ export default function App() {
       const res = db.createBooking({
         driver,
         passengerName: passengerForm.name,
-        passengerPhone: passengerForm.mobile,
+        passengerPhone: normalizeIndianPhone(passengerForm.mobile),
         emergencyContact: passengerForm.emergency,
+        pickupPoint: passengerForm.pickupPoint,
         from: fromCity,
         to: toCity,
         date: travelDate,
@@ -214,16 +228,19 @@ export default function App() {
   function handleCreateDriver() {
     if (
       !driverForm.name.trim() ||
-      driverForm.mobile.trim().length < 10 ||
+      !isValidIndianMobile(driverForm.mobile) ||
       !driverForm.car.trim() ||
       !driverForm.plate.trim()
     ) {
-      setDriverMsg('Driver form me naam, 10-digit mobile, gaadi aur number plate poori bharo.');
+      setDriverMsg('Driver form me naam, sahi 10-digit mobile, gaadi aur number plate poori bharo.');
       return;
     }
     setDriverBusy(true);
     setDriverMsg('');
-    const res = db.createDriver(driverForm);
+    const res = db.createDriver({
+      ...driverForm,
+      mobile: normalizeIndianPhone(driverForm.mobile),
+    });
     setDrivers(res.drivers);
     setSavedDriverCard(res.driver);
     setDriverMsg(`${res.driver.name} (${res.driver.city}) live ho gaya — Search aur Map me dikhega!`);
@@ -310,7 +327,15 @@ export default function App() {
               </span>
               <select
                 value={language}
-                onChange={(e) => setLanguage(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setLanguage(val);
+                  try {
+                    localStorage.setItem('papacab_lang_v1', val);
+                  } catch {
+                    // ignore storage quota errors
+                  }
+                }}
                 className="bg-black text-white text-[13px] font-bold w-[104px] mt-0.5"
               >
                 {LANGUAGES.map((lang) => (

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useEffect, useRef } from 'react';
 import {
   ArrowRightLeft,
   LocateFixed,
@@ -16,7 +16,8 @@ import {
   formatINR,
   getCarImage,
 } from '../data/indiaData';
-import LiveIndiaMap from './LiveIndiaMap';
+
+const LiveIndiaMap = lazy(() => import('./LiveIndiaMap'));
 
 export default function MapTab({
   t,
@@ -197,22 +198,30 @@ export default function MapTab({
 
       {/* Live MapLibre Map */}
       <section className="mt-4">
-        <LiveIndiaMap
-          drivers={drivers}
-          selectedDriverIndex={selectedMapIdx}
-          onSelectDriverIndex={(idx) => {
-            setSelectedMapIdx(idx);
-            const drv = drivers[idx];
-            if (drv) {
-              setMapStatusMsg(`${drv.name} (${drv.city} • ${drv.car}) — pin ${idx + 1} chuna gaya.`);
-            }
-          }}
-          routeFrom={activeTrackingBooking ? trackedRouteFrom : routeFrom}
-          routeTo={activeTrackingBooking ? trackedRouteTo : routeTo}
-          showRoute={showRoute || Boolean(activeTrackingBooking)}
-          trackingProgress={trackingProgress}
-          trackingActive={Boolean(activeTrackingBooking) || showRoute}
-        />
+        <Suspense
+          fallback={
+            <div className="h-[420px] w-full rounded-[22px] border-2 border-black bg-[var(--soft)] flex items-center justify-center font-bold text-[14px]">
+              All-India Map load ho raha hai…
+            </div>
+          }
+        >
+          <LiveIndiaMap
+            drivers={drivers}
+            selectedDriverIndex={selectedMapIdx}
+            onSelectDriverIndex={(idx) => {
+              setSelectedMapIdx(idx);
+              const drv = drivers[idx];
+              if (drv) {
+                setMapStatusMsg(`${drv.name} (${drv.city} • ${drv.car}) — pin ${idx + 1} chuna gaya.`);
+              }
+            }}
+            routeFrom={activeTrackingBooking ? trackedRouteFrom : routeFrom}
+            routeTo={activeTrackingBooking ? trackedRouteTo : routeTo}
+            showRoute={showRoute || Boolean(activeTrackingBooking)}
+            trackingProgress={trackingProgress}
+            trackingActive={Boolean(activeTrackingBooking) || showRoute}
+          />
+        </Suspense>
 
         {/* Driver List Synced with Pins */}
         <div className="mt-3 space-y-2">

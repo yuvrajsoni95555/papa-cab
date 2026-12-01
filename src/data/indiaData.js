@@ -475,6 +475,102 @@ export const SEED_DRIVERS = [
     seatsLeft: 4,
     totalSeats: 4,
   },
+  {
+    id: 'drv-varanasi-1',
+    name: 'Anil Mishra',
+    phone: '9415011223',
+    car: 'Innova',
+    plate: 'UP 65 AM 3345',
+    city: 'Varanasi',
+    type: 'Badi Car',
+    fare: 690,
+    rating: 4.8,
+    ratingCount: 29,
+    verified: true,
+    allIndia: true,
+    seatsLeft: 7,
+    totalSeats: 7,
+  },
+  {
+    id: 'drv-goa-1',
+    name: 'Rohan Naik',
+    phone: '9822144550',
+    car: 'Ertiga',
+    plate: 'GA 01 RN 7701',
+    city: 'Goa',
+    type: 'Badi Car',
+    fare: 720,
+    rating: 4.9,
+    ratingCount: 36,
+    verified: true,
+    allIndia: true,
+    seatsLeft: 7,
+    totalSeats: 7,
+  },
+  {
+    id: 'drv-udaipur-1',
+    name: 'Bhupendra Singh',
+    phone: '9829566771',
+    car: 'Fortuner',
+    plate: 'RJ 27 BS 0077',
+    city: 'Udaipur',
+    type: 'Luxury Car',
+    fare: 790,
+    rating: 4.9,
+    ratingCount: 44,
+    verified: true,
+    allIndia: true,
+    seatsLeft: 7,
+    totalSeats: 7,
+  },
+  {
+    id: 'drv-dehradun-1',
+    name: 'Prakash Rawat',
+    phone: '9837055442',
+    car: 'Tempo Traveller',
+    plate: 'UK 07 PR 8811',
+    city: 'Dehradun',
+    type: 'Tempo Traveller',
+    fare: 640,
+    rating: 4.8,
+    ratingCount: 23,
+    verified: true,
+    allIndia: true,
+    seatsLeft: 17,
+    totalSeats: 17,
+  },
+  {
+    id: 'drv-bhopal-1',
+    name: 'Deepak Verma',
+    phone: '9827099114',
+    car: 'Swift Dzire',
+    plate: 'MP 04 DV 5522',
+    city: 'Bhopal',
+    type: 'Chhoti Car',
+    fare: 600,
+    rating: 4.7,
+    ratingCount: 18,
+    verified: true,
+    allIndia: true,
+    seatsLeft: 4,
+    totalSeats: 4,
+  },
+  {
+    id: 'drv-vizag-1',
+    name: 'Venkat Rao',
+    phone: '9848033449',
+    car: 'Innova Crysta',
+    plate: 'AP 31 VR 9090',
+    city: 'Visakhapatnam',
+    type: 'Badi Car',
+    fare: 710,
+    rating: 4.8,
+    ratingCount: 26,
+    verified: true,
+    allIndia: true,
+    seatsLeft: 7,
+    totalSeats: 7,
+  },
 ];
 
 export const LANGUAGES = [
@@ -665,4 +761,30 @@ export function formatINR(amount) {
 
 export function todayISO() {
   return new Date().toISOString().slice(0, 10);
+}
+
+export function addDaysISO(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Scales driver's ~260km intercity base fare transparently for any All-India distance. */
+export function computeTripSeatFare(baseFare, distanceKm) {
+  const base = Number(baseFare) || 650;
+  if (!distanceKm || distanceKm <= 0) return base;
+  if (distanceKm >= 240 && distanceKm <= 310) return base;
+  const multiplier = Math.max(0.65, distanceKm / 260);
+  return Math.round((base * multiplier) / 10) * 10;
+}
+
+export function normalizeIndianPhone(raw) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
+  if (digits.length === 11 && digits.startsWith('0')) return digits.slice(1);
+  return digits;
+}
+
+export function isValidIndianMobile(raw) {
+  return /^[6-9]\d{9}$/.test(normalizeIndianPhone(raw));
 }

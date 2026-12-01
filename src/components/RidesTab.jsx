@@ -180,6 +180,12 @@ export default function RidesTab({
                   {b.mode === 'shared' ? 'Shared' : 'Poori Gaadi'}
                 </p>
 
+                {b.pickupPoint && (
+                  <p className="text-[12px] text-[var(--muted)] mt-0.5">
+                    Pickup: {b.pickupPoint}
+                  </p>
+                )}
+
                 <p className="text-[13px] mt-0.5">
                   Booking <b>{b.bookingId}</b> • OTP <b className="tracking-widest">{b.otp}</b> •{' '}
                   {b.paymentMethod}

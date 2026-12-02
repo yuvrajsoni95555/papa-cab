@@ -3,6 +3,7 @@ import {
   Bell,
   Car,
   Clock3,
+  Download,
   Languages,
   ListChecks,
   Map as MapIcon,
@@ -21,6 +22,7 @@ import {
   todayISO,
 } from './data/indiaData';
 import * as db from './services/storageDb';
+import { checkLatestGithubRelease } from './services/updateChecker';
 import {
   bootstrapSync,
   syncCreateBooking,
@@ -86,6 +88,7 @@ export default function App() {
   const [notifications, setNotifications] = useState([]);
   const [liveToast, setLiveToast] = useState(null);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [appUpdate, setAppUpdate] = useState(null);
 
   const [userCoords, setUserCoords] = useState(null);
   const [gpsBusy, setGpsBusy] = useState(false);
@@ -163,6 +166,19 @@ export default function App() {
     const timer = window.setTimeout(() => setLiveToast(null), 4500);
     return () => window.clearTimeout(timer);
   }, [liveToast]);
+
+  // Automatic startup version check against GitHub Releases
+  useEffect(() => {
+    let mounted = true;
+    checkLatestGithubRelease().then((res) => {
+      if (mounted && res?.hasUpdate) {
+        setAppUpdate(res);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const applyServerState = useCallback((nextState) => {
     if (!nextState) return;
@@ -533,6 +549,45 @@ export default function App() {
             ALL INDIA • {INDIAN_CITIES.length}+ SHEHER • SHARED + PRIVATE • FINAL PRICE
           </div>
         </header>
+
+        {/* In-App Automatic Update Banner */}
+        {appUpdate?.hasUpdate && (
+          <div className="motion-drawer mx-4 mt-3 bg-dual-tone rounded-2xl p-3.5 shadow-xl border border-white/20">
+            <div className="flex items-start justify-between gap-2">
+              <div className="text-[12px]">
+                <b className="block text-[14px]">
+                  Naya Update Available ({appUpdate.latestVersion})
+                </b>
+                <p className="text-white/90 mt-0.5 line-clamp-2">{appUpdate.notes}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAppUpdate(null)}
+                aria-label="Update banner band karo"
+                className="text-white/80 p-0.5"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex gap-2 mt-2.5">
+              <a
+                href={appUpdate.downloadUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="motion-btn flex-1 bg-white text-[#190019] font-black py-2 px-3 rounded-xl text-[12px] flex items-center justify-center gap-1.5 shadow"
+              >
+                <Download className="w-4 h-4" /> Update Now (Download APK)
+              </a>
+              <button
+                type="button"
+                onClick={() => setAppUpdate(null)}
+                className="motion-btn bg-black/30 text-white font-bold py-2 px-3 rounded-xl text-[12px]"
+              >
+                Baad Me
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Live Push Toast */}
         {liveToast && (

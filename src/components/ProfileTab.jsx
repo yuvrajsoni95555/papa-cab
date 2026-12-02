@@ -19,6 +19,7 @@ import {
   todayISO,
 } from '../data/indiaData';
 import { getSyncConfig, saveSyncConfig } from '../services/realtimeClient';
+import { APP_VERSION, checkLatestGithubRelease } from '../services/updateChecker';
 
 export default function ProfileTab({
   language,
@@ -42,6 +43,8 @@ export default function ProfileTab({
 
   const [syncCfg, setSyncCfg] = useState(() => getSyncConfig());
   const [syncSavedMsg, setSyncSavedMsg] = useState('');
+  const [updateCheckStatus, setUpdateCheckStatus] = useState('');
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [pinInput, setPinInput] = useState('');
@@ -686,6 +689,42 @@ export default function ProfileTab({
             <p className="text-[12px] font-bold text-[var(--green)]">{syncSavedMsg}</p>
           )}
         </div>
+      </section>
+
+      {/* App Version & Manual Update Check */}
+      <section className="luxury-card rounded-[24px] p-4 mt-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <b className="text-[14px]">App Version: v{APP_VERSION}</b>
+            <p className="text-[12px] text-[var(--muted)]">
+              App khulte hi naya GitHub release update check hota hai.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={checkingUpdate}
+            onClick={async () => {
+              setCheckingUpdate(true);
+              setUpdateCheckStatus('');
+              const res = await checkLatestGithubRelease();
+              setCheckingUpdate(false);
+              if (!res) {
+                setUpdateCheckStatus('Internet check karo — update server se connect nahi hua.');
+              } else if (res.hasUpdate) {
+                setUpdateCheckStatus(`Update available: ${res.latestVersion} — download shuru karo!`);
+                window.open(res.downloadUrl, '_blank', 'noopener,noreferrer');
+              } else {
+                setUpdateCheckStatus(`Aap latest version (v${APP_VERSION}) use kar rahe hain.`);
+              }
+            }}
+            className="motion-btn shrink-0 bg-dual-tone font-bold px-3 py-2 rounded-xl text-[12px] disabled:opacity-50"
+          >
+            {checkingUpdate ? 'Checking…' : 'Check Updates'}
+          </button>
+        </div>
+        {updateCheckStatus && (
+          <p className="mt-2 text-[12px] font-bold text-[var(--crimson)]">{updateCheckStatus}</p>
+        )}
       </section>
 
       {/* Reset Demo Data */}

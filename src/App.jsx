@@ -494,8 +494,13 @@ export default function App() {
         <header className="sticky top-0 z-30 motion-gradient-flow text-white shadow-lg">
           <div className="px-4 pt-3.5 pb-3 flex items-start justify-between gap-2">
             <div>
-              <div className="font-display font-black text-[28px] leading-[0.9] tracking-tight flex items-center gap-2">
-                <Car className="w-8 h-8" strokeWidth={2.5} /> CALL TAXI
+              <div className="font-display font-black text-[28px] leading-[0.9] tracking-tight flex items-center gap-2.5">
+                <img
+                  src="/logo.png"
+                  alt="Call Taxi Logo"
+                  className="w-10 h-10 rounded-xl object-cover shadow-md border border-white/25"
+                />
+                CALL TAXI
               </div>
               <p className="text-[12px] font-semibold mt-1 text-white/90">{t.sub}</p>
               <p className="text-[11px] font-medium mt-1 flex items-center gap-1.5 text-white/85">

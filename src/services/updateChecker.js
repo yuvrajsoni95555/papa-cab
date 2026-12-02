@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.4.0';
+export const APP_VERSION = '1.5.0';
 const REPO = 'yuvrajsoni95555/papa-cab';
 
 export function compareVersions(a, b) {

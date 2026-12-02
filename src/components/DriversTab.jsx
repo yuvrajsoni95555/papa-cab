@@ -262,7 +262,7 @@ export default function DriversTab({
               type="checkbox"
               checked={driverForm.allIndia}
               onChange={(e) => setDriverForm({ ...driverForm, allIndia: e.target.checked })}
-              className="w-4 h-4 accent-[#C92A6D]"
+              className="w-4 h-4 accent-[#854F6C]"
             />
             All-India outstation rides ke liye available hoon
           </label>

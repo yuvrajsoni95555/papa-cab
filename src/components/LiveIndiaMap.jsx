@@ -89,9 +89,9 @@ export default function LiveIndiaMap({
             type: 'line',
             source: 'india-route',
             paint: {
-              'line-color': '#4A0920',
+              'line-color': '#2B124C',
               'line-width': 7,
-              'line-opacity': 0.85,
+              'line-opacity': 0.9,
             },
           });
           map.addLayer({
@@ -99,7 +99,7 @@ export default function LiveIndiaMap({
             type: 'line',
             source: 'india-route',
             paint: {
-              'line-color': '#E83E8C',
+              'line-color': '#DFB6B2',
               'line-width': 4,
             },
           });

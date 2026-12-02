@@ -472,7 +472,7 @@ export default function App() {
     syncMode === 'supabase' ? 'SUPA LIVE' : syncMode === 'realtime-ws' ? 'LIVE SYNC' : 'LOCAL';
 
   return (
-    <div className="min-h-screen bg-[#0d0509]">
+    <div className="min-h-screen bg-[#190019]">
       <div className="mx-auto max-w-[520px] min-h-[100dvh] bg-[var(--surface)] text-[var(--ink)] relative overflow-x-clip pb-28 shadow-2xl">
         {/* Dual-Tone Maroon Red + Dark Pink Luxury Header */}
         <header className="sticky top-0 z-30 motion-gradient-flow text-white shadow-lg">
@@ -745,7 +745,7 @@ export default function App() {
         </AppErrorBoundary>
 
         {/* Bottom Luxury Navigation */}
-        <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[520px] bg-[#16070E]/95 backdrop-blur-md text-white border-t border-white/10 z-40 shadow-[0_-10px_30px_rgba(0,0,0,0.35)]">
+        <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[520px] bg-[#190019]/95 backdrop-blur-md text-[#FBE4D8] border-t border-[#522B5B]/60 z-40 shadow-[0_-10px_30px_rgba(25,0,25,0.45)]">
           <div className="grid grid-cols-5">
             {[
               { id: 'search', label: t.search, icon: Search },
